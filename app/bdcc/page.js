@@ -5,15 +5,15 @@ import { useState } from 'react';
 export default function RiskGamePage() {
   const INITIAL_MONEY = 36;
   const INITIAL_TURNS = 36;
+  const MIN_WITHDRAW = 2000;
 
   const [turnsLeft, setTurnsLeft] = useState(INITIAL_TURNS);
-  const [earnedMoney, setEarnedMoney] = useState(0); // Tiền đã kiếm được (chốt khi bấm Dừng)
-  const [currentMoney, setCurrentMoney] = useState(INITIAL_MONEY); // Tiền đang cược ở lượt/ván hiện tại
-  const [survivalProb, setSurvivalProb] = useState(1); // Tỷ lệ sống sót tích lũy của ván hiện tại
+  const [earnedMoney, setEarnedMoney] = useState(0);
+  const [currentMoney, setCurrentMoney] = useState(INITIAL_MONEY);
+  const [survivalProb, setSurvivalProb] = useState(1);
   const [lastEvent, setLastEvent] = useState(null); // 'banked' | 'busted' | 'finished' | null
   const [history, setHistory] = useState([]);
 
-  // Hàm RNG độc lập theo tỷ lệ thành công truyền vào (ví dụ 0.67 hoặc 0.99)
   const rollProbability = (successRate) => {
     if (typeof window !== 'undefined' && window.crypto) {
       const array = new Uint32Array(1);
@@ -24,7 +24,6 @@ export default function RiskGamePage() {
     return Math.random() < successRate;
   };
 
-  // Định dạng tiền tệ: số nhỏ giữ nguyên, số lớn chuyển sang dạng a x 10^n
   const formatMoney = (amount) => {
     if (amount === 0) return '0 đ';
     if (!Number.isFinite(amount)) return 'Vô cực đ';
@@ -40,8 +39,8 @@ export default function RiskGamePage() {
   };
 
   const isGameOver = turnsLeft <= 0;
+  const canWithdraw = earnedMoney >= MIN_WITHDRAW;
 
-  // Xử lý lượt cược chung cho Gấp đôi (x2, 67%) và x1.01 (99%)
   const handleBet = ({ label, multiplier, successRate }) => {
     if (isGameOver) return;
 
@@ -58,7 +57,7 @@ export default function RiskGamePage() {
       const newCurrentMoney = currentMoney * multiplier;
       setCurrentMoney(newCurrentMoney);
       setSurvivalProb(nextSurvival);
-      setLastEvent(null);
+      setLastEvent(nextTurnsLeft <= 0 ? 'finished' : null);
       setHistory((prev) => [
         {
           id: `${usedTurnNumber}-${Date.now()}-${Math.random()}`,
@@ -72,7 +71,6 @@ export default function RiskGamePage() {
         ...prev,
       ]);
     } else {
-      // Dính ô đen đủi: mất tiền ván hiện tại, nếu còn lượt thì mở ván mới từ 36đ
       setCurrentMoney(INITIAL_MONEY);
       setSurvivalProb(1);
       setLastEvent(nextTurnsLeft <= 0 ? 'finished' : 'busted');
@@ -91,21 +89,24 @@ export default function RiskGamePage() {
     }
   };
 
-  // Xử lý bấm Dừng lại: chuyển tiền hiện tại vào "Tiền đã kiếm được" và chơi tiếp số lượt còn lại
+  // Dừng lại: cất tiền ván hiện tại vào Tiền đã kiếm được và trừ 1 lượt
   const handleStop = () => {
     if (isGameOver) return;
 
+    const nextTurnsLeft = turnsLeft - 1;
+    const usedTurnNumber = INITIAL_TURNS - nextTurnsLeft;
     const nextEarned = earnedMoney + currentMoney;
+
+    setTurnsLeft(nextTurnsLeft);
     setEarnedMoney(nextEarned);
     setCurrentMoney(INITIAL_MONEY);
     setSurvivalProb(1);
-    setLastEvent('banked');
+    setLastEvent(nextTurnsLeft <= 0 ? 'finished' : 'banked');
 
-    const currentTurnIndex = INITIAL_TURNS - turnsLeft + 1;
     setHistory((prev) => [
       {
-        id: `stop-${currentTurnIndex}-${Date.now()}-${Math.random()}`,
-        turn: currentTurnIndex,
+        id: `stop-${usedTurnNumber}-${Date.now()}-${Math.random()}`,
+        turn: usedTurnNumber,
         action: 'Dừng lại',
         result: 'banked',
         amount: currentMoney,
@@ -115,7 +116,6 @@ export default function RiskGamePage() {
     ]);
   };
 
-  // Chơi lại toàn bộ 36 lượt từ đầu
   const handleRestartAll = () => {
     setTurnsLeft(INITIAL_TURNS);
     setEarnedMoney(0);
@@ -141,8 +141,8 @@ export default function RiskGamePage() {
         Bắt đầu cá cược, chúc ông chủ may mắn nhé
       </h1>
       <p style={{ fontSize: '16px', color: '#666', marginBottom: '24px' }}>
-        Mỗi người có <strong>36 lượt</strong>. Bấm <strong>Dừng lại</strong> để cất tiền vào{' '}
-        <strong>Tiền đã kiếm được</strong> và đánh tiếp số lượt còn lại.
+        Mỗi người có <strong>36 lượt</strong>. Mọi thao tác (kể cả <strong>Dừng lại</strong>) đều trừ{' '}
+        <strong>1 lượt</strong>.
       </p>
 
       {/* Thanh chỉ số trên cùng: Số lượt còn lại + Tiền đã kiếm được */}
@@ -160,6 +160,9 @@ export default function RiskGamePage() {
             borderRadius: '14px',
             backgroundColor: '#eff6ff',
             border: '2px solid #93c5fd',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
           }}
         >
           <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#1d4ed8', marginBottom: '4px' }}>
@@ -174,8 +177,8 @@ export default function RiskGamePage() {
           style={{
             padding: '18px 20px',
             borderRadius: '14px',
-            backgroundColor: '#f0fdf4',
-            border: '2px solid #86efac',
+            backgroundColor: canWithdraw ? '#f0fdf4' : '#f8fafc',
+            border: `2px solid ${canWithdraw ? '#4ade80' : '#cbd5e1'}`,
           }}
         >
           <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#15803d', marginBottom: '4px' }}>
@@ -191,6 +194,18 @@ export default function RiskGamePage() {
             }}
           >
             {formatMoney(earnedMoney)}
+          </div>
+          <div
+            style={{
+              marginTop: '6px',
+              fontSize: '12px',
+              fontWeight: 'bold',
+              color: canWithdraw ? '#15803d' : '#64748b',
+            }}
+          >
+            {canWithdraw
+              ? 'Đã đạt tối thiểu 2.000 đ — Đủ điều kiện rút'
+              : 'Tối thiểu 2.000 đ để rút'}
           </div>
         </div>
       </div>
@@ -266,7 +281,7 @@ export default function RiskGamePage() {
             fontWeight: 'bold',
           }}
         >
-          Đã cất tiền vào "Tiền đã kiếm được"! Ván mới bắt đầu từ {INITIAL_MONEY} đ — còn {turnsLeft} lượt.
+          Đã cất tiền và trừ 1 lượt! Ván mới từ {INITIAL_MONEY} đ — còn {turnsLeft} lượt.
         </div>
       )}
 
@@ -298,7 +313,8 @@ export default function RiskGamePage() {
             fontWeight: 'bold',
           }}
         >
-          Hết 36 lượt! Tổng tiền bạn đã kiếm được là {formatMoney(earnedMoney)}.
+          Hết 36 lượt! Tiền đã kiếm được: {formatMoney(earnedMoney)}
+          {canWithdraw ? ' (Đủ tối thiểu 2.000 đ để rút)' : ' (Chưa đạt tối thiểu 2.000 đ để rút)'}.
         </div>
       )}
 
@@ -372,7 +388,7 @@ export default function RiskGamePage() {
             </div>
           </button>
 
-          {/* Ô 3: Dừng lại (Cất tiền vào Tiền đã kiếm được & tiếp tục lượt còn lại) */}
+          {/* Ô 3: Dừng lại */}
           <button
             onClick={handleStop}
             style={{
@@ -389,7 +405,7 @@ export default function RiskGamePage() {
             onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
           >
             <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
-              DỪNG LẠI
+              DỪNG LẠI (-1 lượt)
             </div>
             <div style={{ fontSize: '13px', opacity: 0.92 }}>
               Cất {formatMoney(currentMoney)} & chơi tiếp
@@ -461,9 +477,9 @@ export default function RiskGamePage() {
                 <span>
                   {item.result === 'banked' ? (
                     <>
-                      <strong>Chốt ván:</strong>{' '}
+                      <strong>Lượt #{item.turn} [Dừng lại]:</strong>{' '}
                       <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
-                        Cất +{formatMoney(item.amount)} vào Tiền đã kiếm được
+                        Cất +{formatMoney(item.amount)} vào Tiền đã kiếm được (-1 lượt)
                       </span>
                     </>
                   ) : (
