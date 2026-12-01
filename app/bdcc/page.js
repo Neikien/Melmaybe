@@ -5,7 +5,7 @@ import { useState } from 'react';
 export default function RiskGamePage() {
   const INITIAL_MONEY = 36;
   const INITIAL_TURNS = 36;
-  const MIN_WITHDRAW = 3600;
+  const MIN_WITHDRAW = 2000;
 
   const [turnsLeft, setTurnsLeft] = useState(INITIAL_TURNS);
   const [earnedMoney, setEarnedMoney] = useState(0);
