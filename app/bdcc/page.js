@@ -91,10 +91,10 @@ export default function RiskGamePage() {
       }}
     >
       <h1 style={{ fontSize: '32px', color: '#0070f3', marginBottom: '8px' }}>
-        Thử Thách 99% May Mắn
+        Bắt đầu cá cược, chúc ông chủ may mắn nhé
       </h1>
       <p style={{ fontSize: '16px', color: '#666', marginBottom: '30px' }}>
-        Mỗi lần bấm Gấp Đôi có <strong>99% thành công</strong> và <strong>1% mất trắng</strong>. Bạn dám đi bao xa?
+        Mỗi lần bấm có <strong>99% thành công</strong> và <strong>1% bay màu</strong>. Bạn sợ à?
       </p>
 
       {/* Khu vực hiển thị Số tiền trên cùng */}
@@ -203,7 +203,7 @@ export default function RiskGamePage() {
             fontWeight: 'bold',
           }}
         >
-          CHỐT LỜI THÀNH CÔNG! Bạn dừng lại sau {doubleCount} lần gấp đôi và mang về {formatMoney(money)}.
+          Bạn sợ rồi và mang về {formatMoney(money)}.
         </div>
       )}
 
