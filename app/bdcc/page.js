@@ -41,27 +41,24 @@ export default function RiskGamePage() {
   const isGameOver = turnsLeft <= 0;
   const canWithdraw = earnedMoney >= MIN_WITHDRAW;
 
+  // Gấp đôi (67%) hoặc x1.01 (99%): thắng KHÔNG trừ lượt; bùm MỚI trừ 1 lượt
   const handleBet = ({ label, multiplier, successRate }) => {
     if (isGameOver) return;
 
-    const nextTurnsLeft = turnsLeft - 1;
-    const usedTurnNumber = INITIAL_TURNS - nextTurnsLeft;
     const nextSurvival = survivalProb * successRate;
     const isSuccess = rollProbability(successRate);
     const failPercent = Math.round((1 - successRate) * 100);
     const successPercent = Math.round(successRate * 100);
 
-    setTurnsLeft(nextTurnsLeft);
-
     if (isSuccess) {
       const newCurrentMoney = currentMoney * multiplier;
       setCurrentMoney(newCurrentMoney);
       setSurvivalProb(nextSurvival);
-      setLastEvent(nextTurnsLeft <= 0 ? 'finished' : null);
+      setLastEvent(null);
       setHistory((prev) => [
         {
-          id: `${usedTurnNumber}-${Date.now()}-${Math.random()}`,
-          turn: usedTurnNumber,
+          id: `win-${Date.now()}-${Math.random()}`,
+          turnsRemaining: turnsLeft,
           action: label,
           successPercent,
           failPercent,
@@ -71,13 +68,15 @@ export default function RiskGamePage() {
         ...prev,
       ]);
     } else {
+      const nextTurnsLeft = turnsLeft - 1;
+      setTurnsLeft(nextTurnsLeft);
       setCurrentMoney(INITIAL_MONEY);
       setSurvivalProb(1);
       setLastEvent(nextTurnsLeft <= 0 ? 'finished' : 'busted');
       setHistory((prev) => [
         {
-          id: `${usedTurnNumber}-${Date.now()}-${Math.random()}`,
-          turn: usedTurnNumber,
+          id: `bust-${Date.now()}-${Math.random()}`,
+          turnsRemaining: nextTurnsLeft,
           action: label,
           successPercent,
           failPercent,
@@ -94,7 +93,6 @@ export default function RiskGamePage() {
     if (isGameOver) return;
 
     const nextTurnsLeft = turnsLeft - 1;
-    const usedTurnNumber = INITIAL_TURNS - nextTurnsLeft;
     const nextEarned = earnedMoney + currentMoney;
 
     setTurnsLeft(nextTurnsLeft);
@@ -105,8 +103,8 @@ export default function RiskGamePage() {
 
     setHistory((prev) => [
       {
-        id: `stop-${usedTurnNumber}-${Date.now()}-${Math.random()}`,
-        turn: usedTurnNumber,
+        id: `stop-${Date.now()}-${Math.random()}`,
+        turnsRemaining: nextTurnsLeft,
         action: 'Dừng lại',
         result: 'banked',
         amount: currentMoney,
@@ -141,8 +139,8 @@ export default function RiskGamePage() {
         Bắt đầu cá cược, chúc ông chủ may mắn nhé
       </h1>
       <p style={{ fontSize: '16px', color: '#666', marginBottom: '24px' }}>
-        Mỗi người có <strong>36 lượt</strong>. Mọi thao tác (kể cả <strong>Dừng lại</strong>) đều trừ{' '}
-        <strong>1 lượt</strong>.
+        Mỗi người có <strong>36 lượt</strong>. Thắng không mất lượt — chỉ khi{' '}
+        <strong>Bùm</strong> hoặc bấm <strong>Dừng lại</strong> mới trừ <strong>1 lượt</strong>.
       </p>
 
       {/* Thanh chỉ số trên cùng: Số lượt còn lại + Tiền đã kiếm được */}
@@ -297,7 +295,8 @@ export default function RiskGamePage() {
             fontWeight: 'bold',
           }}
         >
-          BÙM! Bay màu ván này. Ván mới bắt đầu lại từ {INITIAL_MONEY} đ — còn {turnsLeft} lượt.
+          BÙM! Bay màu ván này và trừ 1 lượt. Ván mới bắt đầu lại từ {INITIAL_MONEY} đ — còn{' '}
+          {turnsLeft} lượt.
         </div>
       )}
 
@@ -354,7 +353,7 @@ export default function RiskGamePage() {
               GẤP ĐÔI (67%)
             </div>
             <div style={{ fontSize: '13px', opacity: 0.92 }}>
-              67% lên {formatMoney(currentMoney * 2)} • 33% về 0đ
+              67% lên {formatMoney(currentMoney * 2)} • 33% bùm (-1 lượt)
             </div>
           </button>
 
@@ -384,7 +383,7 @@ export default function RiskGamePage() {
               x1.01 (99%)
             </div>
             <div style={{ fontSize: '13px', opacity: 0.95 }}>
-              99% lên {formatMoney(currentMoney * 1.01)} • 1% về 0đ
+              99% lên {formatMoney(currentMoney * 1.01)} • 1% bùm (-1 lượt)
             </div>
           </button>
 
@@ -477,21 +476,21 @@ export default function RiskGamePage() {
                 <span>
                   {item.result === 'banked' ? (
                     <>
-                      <strong>Lượt #{item.turn} [Dừng lại]:</strong>{' '}
+                      <strong>[Dừng lại]:</strong>{' '}
                       <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
-                        Cất +{formatMoney(item.amount)} vào Tiền đã kiếm được (-1 lượt)
+                        Cất +{formatMoney(item.amount)} (-1 lượt, còn {item.turnsRemaining})
                       </span>
                     </>
                   ) : (
                     <>
-                      <strong>Lượt #{item.turn} [{item.action}]:</strong>{' '}
+                      <strong>[{item.action}]:</strong>{' '}
                       {item.result === 'success' ? (
                         <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
-                          Thành công ({item.successPercent}%)
+                          Thành công ({item.successPercent}%) — giữ nguyên {item.turnsRemaining} lượt
                         </span>
                       ) : (
                         <span style={{ color: '#dc2626', fontWeight: 'bold' }}>
-                          Dính {item.failPercent}% — Bay màu ván!
+                          Dính {item.failPercent}% — Bùm (-1 lượt, còn {item.turnsRemaining})
                         </span>
                       )}
                     </>
