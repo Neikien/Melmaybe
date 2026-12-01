@@ -6,19 +6,20 @@ export default function RiskGamePage() {
   const INITIAL_MONEY = 36;
 
   const [money, setMoney] = useState(INITIAL_MONEY);
-  const [doubleCount, setDoubleCount] = useState(0);
+  const [actionCount, setActionCount] = useState(0);
+  const [survivalProb, setSurvivalProb] = useState(1); // Tỷ lệ sống sót tích lũy (0 -> 1)
   const [status, setStatus] = useState('playing'); // 'playing' | 'stopped' | 'busted'
   const [history, setHistory] = useState([]);
 
-  // Hàm RNG độc lập chuẩn xác tỷ lệ 99% thắng - 1% thua
-  const roll99Percent = () => {
+  // Hàm RNG độc lập theo tỷ lệ thành công truyền vào (ví dụ 0.67 hoặc 0.99)
+  const rollProbability = (successRate) => {
     if (typeof window !== 'undefined' && window.crypto) {
       const array = new Uint32Array(1);
       window.crypto.getRandomValues(array);
       const randomValue = array[0] / (0xffffffff + 1);
-      return randomValue < 0.99;
+      return randomValue < successRate;
     }
-    return Math.random() < 0.99;
+    return Math.random() < successRate;
   };
 
   // Định dạng tiền tệ: số nhỏ giữ nguyên, số lớn chuyển sang dạng a x 10^n
@@ -26,7 +27,6 @@ export default function RiskGamePage() {
     if (amount === 0) return '0 đ';
     if (!Number.isFinite(amount)) return 'Vô cực đ';
 
-    // Ngưỡng chuyển sang 10^n (ví dụ từ 1.000.000 đ trở lên; đổi thành 1e9 nếu muốn từ 1 tỷ)
     if (Math.abs(amount) >= 1e6) {
       const exponent = Math.floor(Math.log10(Math.abs(amount)));
       const mantissa = amount / Math.pow(10, exponent);
@@ -37,36 +37,44 @@ export default function RiskGamePage() {
     return amount.toLocaleString('vi-VN') + ' đ';
   };
 
-  // Xử lý bấm Gấp đôi (99% thành công)
-  const handleDouble = () => {
+  // Xử lý lượt cược chung cho Gấp đôi (x2, 67%) và x1.01 (99%)
+  const handleBet = ({ label, multiplier, successRate }) => {
     if (status !== 'playing') return;
 
-    const nextCount = doubleCount + 1;
-    const isSuccess = roll99Percent();
+    const nextStep = actionCount + 1;
+    const nextSurvival = survivalProb * successRate;
+    const isSuccess = rollProbability(successRate);
+    const failPercent = Math.round((1 - successRate) * 100);
+    const successPercent = Math.round(successRate * 100);
+
+    setActionCount(nextStep);
+    setSurvivalProb(nextSurvival);
 
     if (isSuccess) {
-      const newMoney = money * 2;
+      const newMoney = money * multiplier;
       setMoney(newMoney);
-      setDoubleCount(nextCount);
       setHistory((prev) => [
         {
-          step: nextCount,
+          step: nextStep,
+          action: label,
+          successPercent,
+          failPercent,
           result: 'success',
           amount: newMoney,
-          survivalChance: (Math.pow(0.99, nextCount) * 100).toFixed(2),
         },
         ...prev,
       ]);
     } else {
       setMoney(0);
-      setDoubleCount(nextCount);
       setStatus('busted');
       setHistory((prev) => [
         {
-          step: nextCount,
+          step: nextStep,
+          action: label,
+          successPercent,
+          failPercent,
           result: 'busted',
           amount: 0,
-          survivalChance: (Math.pow(0.99, nextCount) * 100).toFixed(2),
         },
         ...prev,
       ]);
@@ -82,20 +90,20 @@ export default function RiskGamePage() {
   // Chơi lại từ đầu
   const handleReset = () => {
     setMoney(INITIAL_MONEY);
-    setDoubleCount(0);
+    setActionCount(0);
+    setSurvivalProb(1);
     setStatus('playing');
     setHistory([]);
   };
 
-  // Xác suất sống sót tích lũy qua n lần bấm
-  const cumulativeSurvival = (Math.pow(0.99, doubleCount) * 100).toFixed(2);
+  const cumulativeSurvivalPercent = (survivalProb * 100).toFixed(2);
 
   return (
     <div
       style={{
         padding: '40px 20px',
         fontFamily: 'Arial, sans-serif',
-        maxWidth: '800px',
+        maxWidth: '900px',
         margin: '0 auto',
         textAlign: 'center',
       }}
@@ -104,7 +112,8 @@ export default function RiskGamePage() {
         Bắt đầu cá cược, chúc ông chủ may mắn nhé
       </h1>
       <p style={{ fontSize: '16px', color: '#666', marginBottom: '30px' }}>
-        Mỗi lần bấm có <strong>99% thành công</strong> và <strong>1% bay màu</strong>. Bạn sợ à?
+        Chọn <strong>Gấp đôi (67% thắng)</strong>, <strong>x1.01 (99% thắng)</strong> hoặc{' '}
+        <strong>Dừng lại</strong>. Bạn sợ à?
       </p>
 
       {/* Khu vực hiển thị Số tiền trên cùng */}
@@ -129,7 +138,14 @@ export default function RiskGamePage() {
           transition: 'all 0.3s ease',
         }}
       >
-        <div style={{ fontSize: '15px', color: '#64748b', marginBottom: '8px', fontWeight: 'bold' }}>
+        <div
+          style={{
+            fontSize: '15px',
+            color: '#64748b',
+            marginBottom: '8px',
+            fontWeight: 'bold',
+          }}
+        >
           SỐ TIỀN HIỆN TẠI
         </div>
         <div
@@ -149,7 +165,7 @@ export default function RiskGamePage() {
           {formatMoney(money)}
         </div>
 
-        {/* Bộ đếm số lần bấm & Xác suất tích lũy */}
+        {/* Bộ đếm số lần bấm & Xác suất sống sót tích lũy */}
         <div
           style={{
             marginTop: '18px',
@@ -169,7 +185,7 @@ export default function RiskGamePage() {
               fontWeight: 'bold',
             }}
           >
-            Số lần đã bấm gấp đôi: {doubleCount}
+            Số lần đã bấm: {actionCount}
           </span>
           <span
             style={{
@@ -180,7 +196,7 @@ export default function RiskGamePage() {
               fontWeight: 'bold',
             }}
           >
-            Tỷ lệ sống sót tới mốc này: {cumulativeSurvival}%
+            Tỷ lệ sống sót tích lũy: {cumulativeSurvivalPercent}%
           </span>
         </div>
       </div>
@@ -198,7 +214,7 @@ export default function RiskGamePage() {
             fontWeight: 'bold',
           }}
         >
-          BÙM! Bạn đã dính đúng 1% đen đủi ở lần bấm thứ {doubleCount} và mất sạch tất cả!
+          BÙM! Bạn đã dính ô đen đủi ở lần bấm thứ {actionCount} và bay màu toàn bộ!
         </div>
       )}
 
@@ -218,21 +234,27 @@ export default function RiskGamePage() {
         </div>
       )}
 
-      {/* 2 Ô LỰA CHỌN: Gấp đôi vs Dừng */}
+      {/* 3 Ô LỰA CHỌN: Gấp đôi (67%) | x1.01 (99%) | Dừng lại */}
       {status === 'playing' ? (
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '20px',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '16px',
             marginBottom: '30px',
           }}
         >
-          {/* Ô 1: Gấp đôi */}
+          {/* Ô 1: Gấp đôi (67% thành công) */}
           <button
-            onClick={handleDouble}
+            onClick={() =>
+              handleBet({
+                label: 'Gấp đôi (x2)',
+                multiplier: 2,
+                successRate: 0.67,
+              })
+            }
             style={{
-              padding: '24px 20px',
+              padding: '22px 16px',
               backgroundColor: '#0070f3',
               color: 'white',
               border: 'none',
@@ -244,19 +266,49 @@ export default function RiskGamePage() {
             onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.97)')}
             onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
           >
-            <div style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '6px' }}>
-              GẤP ĐÔI (x2)
+            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
+              GẤP ĐÔI (67%)
             </div>
-            <div style={{ fontSize: '14px', opacity: 0.9 }}>
-              99% lên {formatMoney(money * 2)} • 1% về 0đ
+            <div style={{ fontSize: '13px', opacity: 0.92 }}>
+              67% lên {formatMoney(money * 2)} • 33% về 0đ
             </div>
           </button>
 
-          {/* Ô 2: Dừng */}
+          {/* Ô 2: x1.01 (99% thành công) */}
+          <button
+            onClick={() =>
+              handleBet({
+                label: 'Nhân 1.01 (x1.01)',
+                multiplier: 1.01,
+                successRate: 0.99,
+              })
+            }
+            style={{
+              padding: '22px 16px',
+              backgroundColor: '#f59e0b',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
+              transition: 'transform 0.1s ease',
+            }}
+            onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.97)')}
+            onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+          >
+            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
+              x1.01 (99%)
+            </div>
+            <div style={{ fontSize: '13px', opacity: 0.95 }}>
+              99% lên {formatMoney(money * 1.01)} • 1% về 0đ
+            </div>
+          </button>
+
+          {/* Ô 3: Dừng lại */}
           <button
             onClick={handleStop}
             style={{
-              padding: '24px 20px',
+              padding: '22px 16px',
               backgroundColor: '#22c55e',
               color: 'white',
               border: 'none',
@@ -268,10 +320,10 @@ export default function RiskGamePage() {
             onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.97)')}
             onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
           >
-            <div style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '6px' }}>
+            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
               DỪNG LẠI
             </div>
-            <div style={{ fontSize: '14px', opacity: 0.9 }}>
+            <div style={{ fontSize: '13px', opacity: 0.92 }}>
               An toàn mang về {formatMoney(money)}
             </div>
           </button>
@@ -328,11 +380,15 @@ export default function RiskGamePage() {
                 }}
               >
                 <span>
-                  <strong>Lần #{item.step}:</strong>{' '}
+                  <strong>Lần #{item.step} [{item.action}]:</strong>{' '}
                   {item.result === 'success' ? (
-                    <span style={{ color: '#16a34a', fontWeight: 'bold' }}>Thành công (99%)</span>
+                    <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
+                      Thành công ({item.successPercent}%)
+                    </span>
                   ) : (
-                    <span style={{ color: '#dc2626', fontWeight: 'bold' }}>Dính 1% — Mất trắng!</span>
+                    <span style={{ color: '#dc2626', fontWeight: 'bold' }}>
+                      Dính {item.failPercent}% — Mất trắng!
+                    </span>
                   )}
                 </span>
                 <span
