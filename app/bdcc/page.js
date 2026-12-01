@@ -4,11 +4,13 @@ import { useState } from 'react';
 
 export default function RiskGamePage() {
   const INITIAL_MONEY = 36;
+  const INITIAL_TURNS = 36;
 
-  const [money, setMoney] = useState(INITIAL_MONEY);
-  const [actionCount, setActionCount] = useState(0);
-  const [survivalProb, setSurvivalProb] = useState(1); // Tỷ lệ sống sót tích lũy (0 -> 1)
-  const [status, setStatus] = useState('playing'); // 'playing' | 'stopped' | 'busted'
+  const [turnsLeft, setTurnsLeft] = useState(INITIAL_TURNS);
+  const [earnedMoney, setEarnedMoney] = useState(0); // Tiền đã kiếm được (chốt khi bấm Dừng)
+  const [currentMoney, setCurrentMoney] = useState(INITIAL_MONEY); // Tiền đang cược ở lượt/ván hiện tại
+  const [survivalProb, setSurvivalProb] = useState(1); // Tỷ lệ sống sót tích lũy của ván hiện tại
+  const [lastEvent, setLastEvent] = useState(null); // 'banked' | 'busted' | 'finished' | null
   const [history, setHistory] = useState([]);
 
   // Hàm RNG độc lập theo tỷ lệ thành công truyền vào (ví dụ 0.67 hoặc 0.99)
@@ -37,39 +39,47 @@ export default function RiskGamePage() {
     return amount.toLocaleString('vi-VN') + ' đ';
   };
 
+  const isGameOver = turnsLeft <= 0;
+
   // Xử lý lượt cược chung cho Gấp đôi (x2, 67%) và x1.01 (99%)
   const handleBet = ({ label, multiplier, successRate }) => {
-    if (status !== 'playing') return;
+    if (isGameOver) return;
 
-    const nextStep = actionCount + 1;
+    const nextTurnsLeft = turnsLeft - 1;
+    const usedTurnNumber = INITIAL_TURNS - nextTurnsLeft;
     const nextSurvival = survivalProb * successRate;
     const isSuccess = rollProbability(successRate);
     const failPercent = Math.round((1 - successRate) * 100);
     const successPercent = Math.round(successRate * 100);
 
-    setActionCount(nextStep);
-    setSurvivalProb(nextSurvival);
+    setTurnsLeft(nextTurnsLeft);
 
     if (isSuccess) {
-      const newMoney = money * multiplier;
-      setMoney(newMoney);
+      const newCurrentMoney = currentMoney * multiplier;
+      setCurrentMoney(newCurrentMoney);
+      setSurvivalProb(nextSurvival);
+      setLastEvent(null);
       setHistory((prev) => [
         {
-          step: nextStep,
+          id: `${usedTurnNumber}-${Date.now()}-${Math.random()}`,
+          turn: usedTurnNumber,
           action: label,
           successPercent,
           failPercent,
           result: 'success',
-          amount: newMoney,
+          amount: newCurrentMoney,
         },
         ...prev,
       ]);
     } else {
-      setMoney(0);
-      setStatus('busted');
+      // Dính ô đen đủi: mất tiền ván hiện tại, nếu còn lượt thì mở ván mới từ 36đ
+      setCurrentMoney(INITIAL_MONEY);
+      setSurvivalProb(1);
+      setLastEvent(nextTurnsLeft <= 0 ? 'finished' : 'busted');
       setHistory((prev) => [
         {
-          step: nextStep,
+          id: `${usedTurnNumber}-${Date.now()}-${Math.random()}`,
+          turn: usedTurnNumber,
           action: label,
           successPercent,
           failPercent,
@@ -81,18 +91,37 @@ export default function RiskGamePage() {
     }
   };
 
-  // Xử lý bấm Dừng lại (Chốt lời)
+  // Xử lý bấm Dừng lại: chuyển tiền hiện tại vào "Tiền đã kiếm được" và chơi tiếp số lượt còn lại
   const handleStop = () => {
-    if (status !== 'playing') return;
-    setStatus('stopped');
+    if (isGameOver) return;
+
+    const nextEarned = earnedMoney + currentMoney;
+    setEarnedMoney(nextEarned);
+    setCurrentMoney(INITIAL_MONEY);
+    setSurvivalProb(1);
+    setLastEvent('banked');
+
+    const currentTurnIndex = INITIAL_TURNS - turnsLeft + 1;
+    setHistory((prev) => [
+      {
+        id: `stop-${currentTurnIndex}-${Date.now()}-${Math.random()}`,
+        turn: currentTurnIndex,
+        action: 'Dừng lại',
+        result: 'banked',
+        amount: currentMoney,
+        totalEarned: nextEarned,
+      },
+      ...prev,
+    ]);
   };
 
-  // Chơi lại từ đầu
-  const handleReset = () => {
-    setMoney(INITIAL_MONEY);
-    setActionCount(0);
+  // Chơi lại toàn bộ 36 lượt từ đầu
+  const handleRestartAll = () => {
+    setTurnsLeft(INITIAL_TURNS);
+    setEarnedMoney(0);
+    setCurrentMoney(INITIAL_MONEY);
     setSurvivalProb(1);
-    setStatus('playing');
+    setLastEvent(null);
     setHistory([]);
   };
 
@@ -103,7 +132,7 @@ export default function RiskGamePage() {
       style={{
         padding: '40px 20px',
         fontFamily: 'Arial, sans-serif',
-        maxWidth: '900px',
+        maxWidth: '920px',
         margin: '0 auto',
         textAlign: 'center',
       }}
@@ -111,30 +140,69 @@ export default function RiskGamePage() {
       <h1 style={{ fontSize: '32px', color: '#0070f3', marginBottom: '8px' }}>
         Bắt đầu cá cược, chúc ông chủ may mắn nhé
       </h1>
-      <p style={{ fontSize: '16px', color: '#666', marginBottom: '30px' }}>
-        Chọn <strong>Gấp đôi (67% thắng)</strong>, <strong>x1.01 (99% thắng)</strong> hoặc{' '}
-        <strong>Dừng lại</strong>. Bạn sợ à?
+      <p style={{ fontSize: '16px', color: '#666', marginBottom: '24px' }}>
+        Mỗi người có <strong>36 lượt</strong>. Bấm <strong>Dừng lại</strong> để cất tiền vào{' '}
+        <strong>Tiền đã kiếm được</strong> và đánh tiếp số lượt còn lại.
       </p>
 
-      {/* Khu vực hiển thị Số tiền trên cùng */}
+      {/* Thanh chỉ số trên cùng: Số lượt còn lại + Tiền đã kiếm được */}
       <div
         style={{
-          padding: '35px 20px',
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: '16px',
+          marginBottom: '20px',
+        }}
+      >
+        <div
+          style={{
+            padding: '18px 20px',
+            borderRadius: '14px',
+            backgroundColor: '#eff6ff',
+            border: '2px solid #93c5fd',
+          }}
+        >
+          <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#1d4ed8', marginBottom: '4px' }}>
+            SỐ LƯỢT CÒN LẠI
+          </div>
+          <div style={{ fontSize: '32px', fontWeight: 'bold', color: '#1e3a8a' }}>
+            {turnsLeft} / {INITIAL_TURNS}
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '18px 20px',
+            borderRadius: '14px',
+            backgroundColor: '#f0fdf4',
+            border: '2px solid #86efac',
+          }}
+        >
+          <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#15803d', marginBottom: '4px' }}>
+            TIỀN ĐÃ KIẾM ĐƯỢC
+          </div>
+          <div
+            style={{
+              fontSize: '32px',
+              fontWeight: 'bold',
+              color: '#166534',
+              wordBreak: 'break-word',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {formatMoney(earnedMoney)}
+          </div>
+        </div>
+      </div>
+
+      {/* Khu vực hiển thị Số tiền của ván hiện tại */}
+      <div
+        style={{
+          padding: '32px 20px',
           borderRadius: '16px',
-          backgroundColor:
-            status === 'busted'
-              ? '#fef2f2'
-              : status === 'stopped'
-              ? '#f0fdf4'
-              : '#f8fafc',
-          border: `3px solid ${
-            status === 'busted'
-              ? '#ef4444'
-              : status === 'stopped'
-              ? '#22c55e'
-              : '#cbd5e1'
-          }`,
-          marginBottom: '25px',
+          backgroundColor: isGameOver ? '#fffbeb' : '#f8fafc',
+          border: `3px solid ${isGameOver ? '#f59e0b' : '#cbd5e1'}`,
+          marginBottom: '22px',
           transition: 'all 0.3s ease',
         }}
       >
@@ -146,47 +214,31 @@ export default function RiskGamePage() {
             fontWeight: 'bold',
           }}
         >
-          SỐ TIỀN HIỆN TẠI
+          TIỀN VÁN HIỆN TẠI (CHƯA CHỐT)
         </div>
         <div
           style={{
             fontSize: '48px',
             fontWeight: 'bold',
-            color:
-              status === 'busted'
-                ? '#dc2626'
-                : status === 'stopped'
-                ? '#16a34a'
-                : '#0f172a',
+            color: '#0f172a',
             wordBreak: 'break-word',
             overflowWrap: 'anywhere',
           }}
         >
-          {formatMoney(money)}
+          {formatMoney(currentMoney)}
         </div>
 
-        {/* Bộ đếm số lần bấm & Xác suất sống sót tích lũy */}
         <div
           style={{
-            marginTop: '18px',
+            marginTop: '16px',
             display: 'flex',
             justifyContent: 'center',
-            gap: '20px',
+            gap: '16px',
             flexWrap: 'wrap',
-            fontSize: '15px',
+            fontSize: '14px',
             color: '#475569',
           }}
         >
-          <span
-            style={{
-              padding: '6px 14px',
-              backgroundColor: '#e2e8f0',
-              borderRadius: '20px',
-              fontWeight: 'bold',
-            }}
-          >
-            Số lần đã bấm: {actionCount}
-          </span>
           <span
             style={{
               padding: '6px 14px',
@@ -196,46 +248,62 @@ export default function RiskGamePage() {
               fontWeight: 'bold',
             }}
           >
-            Tỷ lệ sống sót tích lũy: {cumulativeSurvivalPercent}%
+            Tỷ lệ sống sót ván này: {cumulativeSurvivalPercent}%
           </span>
         </div>
       </div>
 
-      {/* Thông báo kết quả khi Dừng hoặc Nổ */}
-      {status === 'busted' && (
+      {/* Thông báo trạng thái gần nhất */}
+      {lastEvent === 'banked' && !isGameOver && (
         <div
           style={{
-            padding: '16px',
-            backgroundColor: '#fee2e2',
-            color: '#991b1b',
-            borderRadius: '10px',
-            marginBottom: '20px',
-            fontSize: '18px',
-            fontWeight: 'bold',
-          }}
-        >
-          BÙM! Bạn đã dính ô đen đủi ở lần bấm thứ {actionCount} và bay màu toàn bộ!
-        </div>
-      )}
-
-      {status === 'stopped' && (
-        <div
-          style={{
-            padding: '16px',
+            padding: '14px 16px',
             backgroundColor: '#dcfce7',
             color: '#166534',
             borderRadius: '10px',
             marginBottom: '20px',
+            fontSize: '16px',
+            fontWeight: 'bold',
+          }}
+        >
+          Đã cất tiền vào "Tiền đã kiếm được"! Ván mới bắt đầu từ {INITIAL_MONEY} đ — còn {turnsLeft} lượt.
+        </div>
+      )}
+
+      {lastEvent === 'busted' && !isGameOver && (
+        <div
+          style={{
+            padding: '14px 16px',
+            backgroundColor: '#fee2e2',
+            color: '#991b1b',
+            borderRadius: '10px',
+            marginBottom: '20px',
+            fontSize: '16px',
+            fontWeight: 'bold',
+          }}
+        >
+          BÙM! Bay màu ván này. Ván mới bắt đầu lại từ {INITIAL_MONEY} đ — còn {turnsLeft} lượt.
+        </div>
+      )}
+
+      {isGameOver && (
+        <div
+          style={{
+            padding: '18px 16px',
+            backgroundColor: '#fef3c7',
+            color: '#92400e',
+            borderRadius: '12px',
+            marginBottom: '20px',
             fontSize: '18px',
             fontWeight: 'bold',
           }}
         >
-          Bạn sợ rồi và mang về {formatMoney(money)}.
+          Hết 36 lượt! Tổng tiền bạn đã kiếm được là {formatMoney(earnedMoney)}.
         </div>
       )}
 
       {/* 3 Ô LỰA CHỌN: Gấp đôi (67%) | x1.01 (99%) | Dừng lại */}
-      {status === 'playing' ? (
+      {!isGameOver ? (
         <div
           style={{
             display: 'grid',
@@ -270,7 +338,7 @@ export default function RiskGamePage() {
               GẤP ĐÔI (67%)
             </div>
             <div style={{ fontSize: '13px', opacity: 0.92 }}>
-              67% lên {formatMoney(money * 2)} • 33% về 0đ
+              67% lên {formatMoney(currentMoney * 2)} • 33% về 0đ
             </div>
           </button>
 
@@ -300,11 +368,11 @@ export default function RiskGamePage() {
               x1.01 (99%)
             </div>
             <div style={{ fontSize: '13px', opacity: 0.95 }}>
-              99% lên {formatMoney(money * 1.01)} • 1% về 0đ
+              99% lên {formatMoney(currentMoney * 1.01)} • 1% về 0đ
             </div>
           </button>
 
-          {/* Ô 3: Dừng lại */}
+          {/* Ô 3: Dừng lại (Cất tiền vào Tiền đã kiếm được & tiếp tục lượt còn lại) */}
           <button
             onClick={handleStop}
             style={{
@@ -324,14 +392,14 @@ export default function RiskGamePage() {
               DỪNG LẠI
             </div>
             <div style={{ fontSize: '13px', opacity: 0.92 }}>
-              An toàn mang về {formatMoney(money)}
+              Cất {formatMoney(currentMoney)} & chơi tiếp
             </div>
           </button>
         </div>
       ) : (
         <div style={{ marginBottom: '30px' }}>
           <button
-            onClick={handleReset}
+            onClick={handleRestartAll}
             style={{
               padding: '16px 40px',
               backgroundColor: '#0f172a',
@@ -343,12 +411,12 @@ export default function RiskGamePage() {
               cursor: 'pointer',
             }}
           >
-            Chơi lại từ {INITIAL_MONEY} đ
+            Chơi lại 36 lượt từ đầu
           </button>
         </div>
       )}
 
-      {/* Lịch sử các lần bấm */}
+      {/* Lịch sử các thao tác */}
       {history.length > 0 && (
         <div style={{ textAlign: 'left', marginTop: '20px' }}>
           <h3
@@ -360,12 +428,12 @@ export default function RiskGamePage() {
               marginBottom: '12px',
             }}
           >
-            Lịch sử các lần bấm ({history.length})
+            Lịch sử ({history.length})
           </h3>
           <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
             {history.map((item) => (
               <div
-                key={item.step}
+                key={item.id}
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -374,21 +442,43 @@ export default function RiskGamePage() {
                   padding: '10px 14px',
                   marginBottom: '8px',
                   borderRadius: '8px',
-                  backgroundColor: item.result === 'success' ? '#f8fafc' : '#fef2f2',
-                  border: `1px solid ${item.result === 'success' ? '#e2e8f0' : '#fecaca'}`,
+                  backgroundColor:
+                    item.result === 'banked'
+                      ? '#f0fdf4'
+                      : item.result === 'busted'
+                      ? '#fef2f2'
+                      : '#f8fafc',
+                  border: `1px solid ${
+                    item.result === 'banked'
+                      ? '#bbf7d0'
+                      : item.result === 'busted'
+                      ? '#fecaca'
+                      : '#e2e8f0'
+                  }`,
                   fontSize: '14px',
                 }}
               >
                 <span>
-                  <strong>Lần #{item.step} [{item.action}]:</strong>{' '}
-                  {item.result === 'success' ? (
-                    <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
-                      Thành công ({item.successPercent}%)
-                    </span>
+                  {item.result === 'banked' ? (
+                    <>
+                      <strong>Chốt ván:</strong>{' '}
+                      <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
+                        Cất +{formatMoney(item.amount)} vào Tiền đã kiếm được
+                      </span>
+                    </>
                   ) : (
-                    <span style={{ color: '#dc2626', fontWeight: 'bold' }}>
-                      Dính {item.failPercent}% — Mất trắng!
-                    </span>
+                    <>
+                      <strong>Lượt #{item.turn} [{item.action}]:</strong>{' '}
+                      {item.result === 'success' ? (
+                        <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
+                          Thành công ({item.successPercent}%)
+                        </span>
+                      ) : (
+                        <span style={{ color: '#dc2626', fontWeight: 'bold' }}>
+                          Dính {item.failPercent}% — Bay màu ván!
+                        </span>
+                      )}
+                    </>
                   )}
                 </span>
                 <span
@@ -399,7 +489,9 @@ export default function RiskGamePage() {
                     flexShrink: 0,
                   }}
                 >
-                  {formatMoney(item.amount)}
+                  {item.result === 'banked'
+                    ? `Tổng: ${formatMoney(item.totalEarned)}`
+                    : formatMoney(item.amount)}
                 </span>
               </div>
             ))}
