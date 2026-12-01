@@ -202,8 +202,8 @@ export default function RiskGamePage() {
             }}
           >
             {canWithdraw
-              ? 'Đã đạt tối thiểu 2.000 đ — Đủ điều kiện rút'
-              : 'Tối thiểu 2.000 đ để rút'}
+              ? 'Đã đạt tối thiểu 3.600 đ — Đủ điều kiện rút'
+              : 'Tối thiểu 3.600 đ để rút'}
           </div>
         </div>
       </div>
@@ -313,7 +313,7 @@ export default function RiskGamePage() {
           }}
         >
           Hết 36 lượt! Tiền đã kiếm được: {formatMoney(earnedMoney)}
-          {canWithdraw ? ' (Đủ tối thiểu 2.000 đ để rút)' : ' (Chưa đạt tối thiểu 2.000 đ để rút)'}.
+          {canWithdraw ? ' (Đủ tối thiểu 3.600 đ để rút)' : ' (Chưa đạt tối thiểu 3.600 đ để rút)'}.
         </div>
       )}
 
