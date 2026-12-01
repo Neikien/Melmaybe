@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 export default function RiskGamePage() {
-  const INITIAL_MONEY = 36000;
+  const INITIAL_MONEY = 36;
 
   const [money, setMoney] = useState(INITIAL_MONEY);
   const [doubleCount, setDoubleCount] = useState(0);
@@ -12,18 +12,28 @@ export default function RiskGamePage() {
 
   // Hàm RNG độc lập chuẩn xác tỷ lệ 99% thắng - 1% thua
   const roll99Percent = () => {
-    // Dùng crypto.getRandomValues nếu trình duyệt hỗ trợ để đảm bảo tính ngẫu nhiên cao nhất
     if (typeof window !== 'undefined' && window.crypto) {
       const array = new Uint32Array(1);
       window.crypto.getRandomValues(array);
-      const randomValue = array[0] / (0xffffffff + 1); // Số thực trong [0, 1)
-      return randomValue < 0.99; // true nếu < 0.99 (99%), false nếu >= 0.99 (1%)
+      const randomValue = array[0] / (0xffffffff + 1);
+      return randomValue < 0.99;
     }
     return Math.random() < 0.99;
   };
 
-  // Định dạng tiền tệ (VNĐ)
+  // Định dạng tiền tệ: số nhỏ giữ nguyên, số lớn chuyển sang dạng a x 10^n
   const formatMoney = (amount) => {
+    if (amount === 0) return '0 đ';
+    if (!Number.isFinite(amount)) return 'Vô cực đ';
+
+    // Ngưỡng chuyển sang 10^n (ví dụ từ 1.000.000 đ trở lên; đổi thành 1e9 nếu muốn từ 1 tỷ)
+    if (Math.abs(amount) >= 1e6) {
+      const exponent = Math.floor(Math.log10(Math.abs(amount)));
+      const mantissa = amount / Math.pow(10, exponent);
+      const formattedMantissa = mantissa.toFixed(2).replace('.', ',');
+      return `${formattedMantissa} × 10^${exponent} đ`;
+    }
+
     return amount.toLocaleString('vi-VN') + ' đ';
   };
 
@@ -133,6 +143,7 @@ export default function RiskGamePage() {
                 ? '#16a34a'
                 : '#0f172a',
             wordBreak: 'break-word',
+            overflowWrap: 'anywhere',
           }}
         >
           {formatMoney(money)}
@@ -280,7 +291,7 @@ export default function RiskGamePage() {
               cursor: 'pointer',
             }}
           >
-            Chơi lại từ 36.000 đ
+            Chơi lại từ {INITIAL_MONEY} đ
           </button>
         </div>
       )}
@@ -307,6 +318,7 @@ export default function RiskGamePage() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  gap: '12px',
                   padding: '10px 14px',
                   marginBottom: '8px',
                   borderRadius: '8px',
@@ -323,7 +335,14 @@ export default function RiskGamePage() {
                     <span style={{ color: '#dc2626', fontWeight: 'bold' }}>Dính 1% — Mất trắng!</span>
                   )}
                 </span>
-                <span style={{ fontWeight: 'bold', color: '#0f172a' }}>
+                <span
+                  style={{
+                    fontWeight: 'bold',
+                    color: '#0f172a',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
                   {formatMoney(item.amount)}
                 </span>
               </div>
