@@ -41,7 +41,7 @@ export default function RiskGamePage() {
   const isGameOver = turnsLeft <= 0;
   const canWithdraw = earnedMoney >= MIN_WITHDRAW;
 
-  // Gấp đôi (67%) hoặc x1.01 (99%): thắng KHÔNG trừ lượt; bùm MỚI trừ 1 lượt
+  // Gấp đôi (50%) hoặc x1.01 (99%): thắng KHÔNG trừ lượt; bùm MỚI trừ 1 lượt
   const handleBet = ({ label, multiplier, successRate }) => {
     if (isGameOver) return;
 
@@ -317,7 +317,7 @@ export default function RiskGamePage() {
         </div>
       )}
 
-      {/* 3 Ô LỰA CHỌN: Gấp đôi (67%) | x1.01 (99%) | Dừng lại */}
+      {/* 3 Ô LỰA CHỌN: Gấp đôi (50%) | x1.01 (99%) | Dừng lại */}
       {!isGameOver ? (
         <div
           style={{
@@ -327,13 +327,13 @@ export default function RiskGamePage() {
             marginBottom: '30px',
           }}
         >
-          {/* Ô 1: Gấp đôi (67% thành công) */}
+          {/* Ô 1: Gấp đôi (50% thành công) */}
           <button
             onClick={() =>
               handleBet({
                 label: 'Gấp đôi (x2)',
                 multiplier: 2,
-                successRate: 0.67,
+                successRate: 0.50,
               })
             }
             style={{
@@ -350,10 +350,10 @@ export default function RiskGamePage() {
             onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
           >
             <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
-              GẤP ĐÔI (67%)
+              GẤP ĐÔI (50%)
             </div>
             <div style={{ fontSize: '13px', opacity: 0.92 }}>
-              67% lên {formatMoney(currentMoney * 2)} • 33% bùm (-1 lượt)
+              50% lên {formatMoney(currentMoney * 2)} • 33% bùm (-1 lượt)
             </div>
           </button>
 
