@@ -8,12 +8,11 @@ export default function DiceGuessGamePage() {
   const [balance, setBalance] = useState(INITIAL_BALANCE);
   const [betAmount, setBetAmount] = useState(200);
   const [dice, setDice] = useState([1, 1, 1]);
-  const [revealed, setRevealed] = useState([false, false, false]);
-  const [selectedChoice, setSelectedChoice] = useState(null); // 'KHONG_TO_LAM' | 'MID_10_11' | 'TO_LAM' | null
-  const [lockedBet, setLockedBet] = useState(0);
-  const [lastResult, setLastResult] = useState(null);
+  const [isCovered, setIsCovered] = useState(true);
+  const [lastResult, setLastResult] = useState(null); // { isWin, choice, sum, dice, delta, newBalance }
   const [history, setHistory] = useState([]);
 
+  // Hàm random công bằng bằng Web Crypto API giống trang RiskGamePage
   const rollOneDie = useCallback(() => {
     if (typeof window !== 'undefined' && window.crypto) {
       const array = new Uint32Array(1);
@@ -41,45 +40,25 @@ export default function DiceGuessGamePage() {
     return Math.round(amount).toLocaleString('vi-VN') + ' đ';
   };
 
+  // Khởi tạo tung 3 xúc xắc và úp bát ngay khi vào trang
   useEffect(() => {
     setDice(rollThreeDice());
-    setRevealed([false, false, false]);
+    setIsCovered(true);
   }, [rollThreeDice]);
 
-  const isOutOfMoney = balance <= 0 && !selectedChoice;
-  const allRevealed = revealed[0] && revealed[1] && revealed[2];
-  const isBettingPhase = selectedChoice === null && !allRevealed;
-  const isRevealingPhase = selectedChoice !== null && !allRevealed;
-
+  const isOutOfMoney = balance <= 0;
   const diceSum = dice[0] + dice[1] + dice[2];
-  const revealedSum = dice.reduce((acc, val, idx) => (revealed[idx] ? acc + val : acc), 0);
+  // To lắm: 11 -> 18 | Không to lắm: 3 -> 10
+  const actualOutcome = diceSum >= 11 ? 'TO_LAM' : 'KHONG_TO_LAM';
 
-  const CHOICE_CONFIG = {
-    KHONG_TO_LAM: {
-      label: 'Không to lắm (3–10)',
-      multiplier: 2,
-      checkWin: (sum) => sum >= 3 && sum <= 10,
-    },
-    MID_10_11: {
-      label: 'Cửa giữa (10–11)',
-      multiplier: 4,
-      checkWin: (sum) => sum === 10 || sum === 11,
-    },
-    TO_LAM: {
-      label: 'To lắm (11–18)',
-      multiplier: 2,
-      checkWin: (sum) => sum >= 11 && sum <= 18,
-    },
-  };
-
+  // Chọn tỷ lệ tiền cược dựa trên tổng tiền hiện có
   const handleSelectPercent = (percent) => {
-    if (!isBettingPhase || balance <= 0) return;
+    if (isOutOfMoney) return;
     const raw = Math.floor((balance * percent) / 100);
     setBetAmount(Math.max(1, Math.min(balance, raw)));
   };
 
   const handleBetInputChange = (e) => {
-    if (!isBettingPhase) return;
     const val = Number(e.target.value.replace(/\D/g, ''));
     if (Number.isNaN(val)) {
       setBetAmount(0);
@@ -88,35 +67,23 @@ export default function DiceGuessGamePage() {
     setBetAmount(Math.min(balance, val));
   };
 
-  // Bước 1: Chọn cửa cược -> khóa tiền cược và cho phép người chơi tự bấm mở từng viên xúc xắc
-  const handleSelectChoice = (choice) => {
-    if (!isBettingPhase || betAmount <= 0 || betAmount > balance) return;
-    setSelectedChoice(choice);
-    setLockedBet(betAmount);
-    setLastResult(null);
-  };
+  // Xử lý đặt cược vào ô "To lắm" hoặc "Không to lắm" -> Mở bát tính tiền
+  const handlePlaceBet = (choice) => {
+    if (isOutOfMoney || betAmount <= 0 || betAmount > balance || !isCovered) return;
 
-  // Bước 2: Chốt kết quả khi viên xúc xắc cuối cùng được mở
-  const finalizeRound = (finalRevealed) => {
-    if (!selectedChoice || !finalRevealed.every(Boolean)) return;
+    const isWin = choice === actualOutcome;
+    const delta = isWin ? betAmount : -betAmount;
+    const nextBalance = balance + delta;
 
-    const config = CHOICE_CONFIG[selectedChoice];
-    const isWin = config.checkWin(diceSum);
-    // Thắng x2 -> lời +1*bet (tổng nhận 2*bet); Thắng x4 -> lời +3*bet (tổng nhận 4*bet); Thua -> mất -1*bet
-    const netDelta = isWin ? lockedBet * (config.multiplier - 1) : -lockedBet;
-    const totalPayout = isWin ? lockedBet * config.multiplier : 0;
-    const nextBalance = balance + netDelta;
-
+    setIsCovered(false);
     setBalance(nextBalance);
     setLastResult({
       isWin,
-      choiceLabel: config.label,
-      multiplier: config.multiplier,
+      choice,
       sum: diceSum,
       dice: [...dice],
-      betAmount: lockedBet,
-      netDelta,
-      totalPayout,
+      betAmount,
+      delta,
       newBalance: nextBalance,
     });
 
@@ -124,50 +91,28 @@ export default function DiceGuessGamePage() {
       {
         id: `round-${Date.now()}-${Math.random()}`,
         roundNumber: prev.length + 1,
-        choiceLabel: config.label,
-        multiplier: config.multiplier,
+        choiceLabel: choice === 'TO_LAM' ? 'To lắm (11–18)' : 'Không to lắm (3–10)',
         dice: [...dice],
         sum: diceSum,
-        betAmount: lockedBet,
+        betAmount,
         isWin,
-        netDelta,
+        delta,
         balanceAfter: nextBalance,
       },
       ...prev,
     ]);
 
+    // Tự điều chỉnh mức cược cho ván sau nếu tiền tổng giảm xuống thấp hơn mức cược cũ
     if (nextBalance > 0 && betAmount > nextBalance) {
       setBetAmount(nextBalance);
     }
   };
 
-  // Bấm vào từng viên xúc xắc để mở
-  const handleRevealOneDie = (index) => {
-    if (!isRevealingPhase || revealed[index]) return;
-    const nextRevealed = [...revealed];
-    nextRevealed[index] = true;
-    setRevealed(nextRevealed);
-
-    if (nextRevealed.every(Boolean)) {
-      finalizeRound(nextRevealed);
-    }
-  };
-
-  // Mở nhanh tất cả viên còn lại
-  const handleRevealAll = () => {
-    if (!isRevealingPhase) return;
-    const nextRevealed = [true, true, true];
-    setRevealed(nextRevealed);
-    finalizeRound(nextRevealed);
-  };
-
-  // Lắc ván mới
+  // Lắc ván mới (tung 3 xúc xắc mới và úp bát lại)
   const handleNextRound = () => {
-    if (balance <= 0) return;
+    if (isOutOfMoney) return;
     setDice(rollThreeDice());
-    setRevealed([false, false, false]);
-    setSelectedChoice(null);
-    setLockedBet(0);
+    setIsCovered(true);
     setLastResult(null);
   };
 
@@ -176,17 +121,12 @@ export default function DiceGuessGamePage() {
     setBalance(INITIAL_BALANCE);
     setBetAmount(200);
     setDice(rollThreeDice());
-    setRevealed([false, false, false]);
-    setSelectedChoice(null);
-    setLockedBet(0);
+    setIsCovered(true);
     setLastResult(null);
     setHistory([]);
   };
 
-  const renderDieCard = (value, index) => {
-    const isOpen = revealed[index];
-    const canClick = isRevealingPhase && !isOpen;
-
+  const renderDieFace = (value) => {
     const pipsMap = {
       1: [4],
       2: [0, 8],
@@ -198,87 +138,48 @@ export default function DiceGuessGamePage() {
     const activePips = pipsMap[value] || [];
 
     return (
-      <button
-        key={index}
-        type="button"
-        onClick={() => handleRevealOneDie(index)}
-        disabled={!canClick}
+      <div
         style={{
-          width: '92px',
-          height: '92px',
-          borderRadius: '18px',
-          border: isOpen
-            ? '3px solid #cbd5e1'
-            : canClick
-            ? '3px solid #38bdf8'
-            : '3px solid #475569',
-          background: isOpen
-            ? '#ffffff'
-            : 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-          boxShadow: canClick
-            ? '0 8px 20px rgba(56, 189, 248, 0.35)'
-            : '0 6px 14px rgba(15, 23, 42, 0.16)',
-          cursor: canClick ? 'pointer' : 'default',
-          padding: isOpen ? '12px' : '8px',
+          width: '74px',
+          height: '74px',
+          backgroundColor: '#ffffff',
+          borderRadius: '14px',
+          border: '2px solid #cbd5e1',
+          boxShadow: '0 6px 14px rgba(15, 23, 42, 0.12)',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gridTemplateRows: 'repeat(3, 1fr)',
+          padding: '10px',
           boxSizing: 'border-box',
-          display: isOpen ? 'grid' : 'flex',
-          gridTemplateColumns: isOpen ? 'repeat(3, 1fr)' : undefined,
-          gridTemplateRows: isOpen ? 'repeat(3, 1fr)' : undefined,
-          flexDirection: isOpen ? undefined : 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transition: 'transform 0.15s ease, box-shadow 0.2s ease',
-        }}
-        onMouseDown={(e) => {
-          if (canClick) e.currentTarget.style.transform = 'scale(0.95)';
-        }}
-        onMouseUp={(e) => {
-          e.currentTarget.style.transform = 'scale(1)';
         }}
       >
-        {isOpen ? (
-          Array.from({ length: 9 }).map((_, idx) => {
-            const hasPip = activePips.includes(idx);
-            const isRedPip = value === 1 || value === 4;
-            return (
-              <div
-                key={idx}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {hasPip && (
-                  <span
-                    style={{
-                      width: value === 1 ? '18px' : '14px',
-                      height: value === 1 ? '18px' : '14px',
-                      borderRadius: '50%',
-                      backgroundColor: isRedPip ? '#dc2626' : '#0f172a',
-                      display: 'block',
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })
-        ) : (
-          <>
-            <span style={{ fontSize: '28px', fontWeight: 'bold', color: '#f8fafc' }}>?</span>
-            <span
+        {Array.from({ length: 9 }).map((_, idx) => {
+          const hasPip = activePips.includes(idx);
+          const isRedPip = value === 1 || value === 4;
+          return (
+            <div
+              key={idx}
               style={{
-                fontSize: '11px',
-                fontWeight: 'bold',
-                color: canClick ? '#38bdf8' : '#94a3b8',
-                marginTop: '4px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              {canClick ? `Bấm mở #${index + 1}` : `Xúc xắc #${index + 1}`}
-            </span>
-          </>
-        )}
-      </button>
+              {hasPip && (
+                <span
+                  style={{
+                    width: value === 1 ? '16px' : '12px',
+                    height: value === 1 ? '16px' : '12px',
+                    borderRadius: '50%',
+                    backgroundColor: isRedPip ? '#dc2626' : '#0f172a',
+                    display: 'block',
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
     );
   };
 
@@ -287,21 +188,20 @@ export default function DiceGuessGamePage() {
       style={{
         padding: '40px 20px',
         fontFamily: 'Arial, sans-serif',
-        maxWidth: '940px',
+        maxWidth: '920px',
         margin: '0 auto',
         textAlign: 'center',
       }}
     >
       <h1 style={{ fontSize: '32px', color: '#0070f3', marginBottom: '8px' }}>
-        Tung 3 Xúc Xắc — Tự Tay Lật Kết Quả
+        Tung 3 Xúc Xắc — Đoán To Hay Nhỏ
       </h1>
       <p style={{ fontSize: '16px', color: '#666', marginBottom: '24px' }}>
-        Khởi đầu <strong>2.000 đ</strong>. Chọn cửa <strong>Không to lắm (x2)</strong>,{' '}
-        <strong>10–11 (x4)</strong> hoặc <strong>To lắm (x2)</strong> rồi bấm vào từng viên xúc xắc
-        để mở!
+        Khởi đầu với <strong>2.000 đ</strong>. 3 xúc xắc đã được tung và úp bát — chọn số tiền cược và
+        đoán <strong>To lắm (11–18)</strong> hoặc <strong>Không to lắm (3–10)</strong>.
       </p>
 
-      {/* Thanh chỉ số trên cùng: Tiền tổng + Tiền cược */}
+      {/* Thanh chỉ số trên cùng: Tiền tổng + Tiền đang chọn cược */}
       <div
         style={{
           display: 'grid',
@@ -350,7 +250,7 @@ export default function DiceGuessGamePage() {
           }}
         >
           <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#1d4ed8', marginBottom: '4px' }}>
-            {selectedChoice ? 'ĐANG CƯỢC VÁN NÀY' : 'TIỀN CƯỢC DỰ KIẾN'}
+            TIỀN CƯỢC VÁN NÀY (ĐÚNG X2)
           </div>
           <div
             style={{
@@ -361,75 +261,79 @@ export default function DiceGuessGamePage() {
               overflowWrap: 'anywhere',
             }}
           >
-            {formatMoney(selectedChoice ? lockedBet : betAmount)}
+            {formatMoney(betAmount)}
           </div>
           <div style={{ marginTop: '4px', fontSize: '12px', color: '#3b82f6', fontWeight: 'bold' }}>
-            {selectedChoice
-              ? `Cửa đã chọn: ${CHOICE_CONFIG[selectedChoice].label} (x${CHOICE_CONFIG[selectedChoice].multiplier})`
-              : balance > 0
-              ? `Chiếm ${((betAmount / balance) * 100).toFixed(1)}% tiền tổng`
-              : 'Hết vốn'}
+            {balance > 0 ? `Chiếm ${((betAmount / balance) * 100).toFixed(1)}% tiền tổng` : 'Hết vốn'}
           </div>
         </div>
       </div>
 
-      {/* Khu vực 3 viên xúc xắc bấm mở từng viên */}
+      {/* Khu vực 3 xúc xắc + Bát che kết quả */}
       <div
         style={{
-          padding: '30px 20px',
+          padding: '32px 20px',
           borderRadius: '16px',
           backgroundColor: '#f8fafc',
-          border: `3px solid ${isRevealingPhase ? '#38bdf8' : '#cbd5e1'}`,
+          border: '3px solid #cbd5e1',
           marginBottom: '22px',
+          position: 'relative',
+          minHeight: '190px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
       >
         <div
           style={{
-            fontSize: '15px',
-            color: isRevealingPhase ? '#0284c7' : '#64748b',
-            marginBottom: '18px',
+            fontSize: '14px',
+            color: '#64748b',
+            marginBottom: '16px',
             fontWeight: 'bold',
           }}
         >
-          {isBettingPhase && '3 XÚC XẮC ĐÃ TUNG XONG — HÃY CHỌN CỬA CƯỢC BÊN DƯỚI ĐỂ MỞ'}
-          {isRevealingPhase &&
-            `BẤM VÀO TỪNG VIÊN XÚC XẮC ĐỂ LẬT KẾT QUẢ (ĐÃ MỞ: ${revealedSum} ĐIỂM)`}
-          {allRevealed &&
-            `KẾT QUẢ CUỐI CÙNG: ${dice[0]} + ${dice[1]} + ${dice[2]} = ${diceSum} ĐIỂM`}
+          {isCovered
+            ? '3 XÚC XẮC ĐÃ TUNG XONG & ĐANG BỊ CHE KÍN'
+            : `KẾT QUẢ MỞ BÁT: ${dice[0]} + ${dice[1]} + ${dice[2]} = ${diceSum} ĐIỂM (${
+                diceSum >= 11 ? 'TO LẮM' : 'KHÔNG TO LẮM'
+              })`}
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            gap: '20px',
-            justifyContent: 'center',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-          }}
-        >
-          {dice.map((val, idx) => renderDieCard(val, idx))}
-        </div>
+        {/* 3 viên xúc xắc */}
+        <div style={{ position: 'relative', display: 'inline-block', padding: '12px 20px' }}>
+          <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
+            {dice.map((val, idx) => (
+              <div key={idx}>{renderDieFace(val)}</div>
+            ))}
+          </div>
 
-        {isRevealingPhase && (
-          <div style={{ marginTop: '18px' }}>
-            <button
-              type="button"
-              onClick={handleRevealAll}
+          {/* Lớp bát che kết quả */}
+          {isCovered && (
+            <div
               style={{
-                padding: '8px 18px',
-                borderRadius: '8px',
-                border: '1px solid #94a3b8',
-                backgroundColor: '#ffffff',
-                color: '#334155',
-                fontSize: '13px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+                borderRadius: '20px',
+                border: '3px solid #475569',
+                boxShadow: '0 10px 25px rgba(15, 23, 42, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#f8fafc',
               }}
             >
-              Mở nhanh tất cả xúc xắc còn lại
-            </button>
-          </div>
-        )}
+              <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '2px' }}>
+                ? ? ?
+              </div>
+              <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
+                Đặt cược để mở kết quả
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Bộ chọn mức tiền cược trên tiền tổng */}
@@ -441,7 +345,6 @@ export default function DiceGuessGamePage() {
             backgroundColor: '#f8fafc',
             border: '1px solid #e2e8f0',
             marginBottom: '20px',
-            opacity: isBettingPhase ? 1 : 0.65,
           }}
         >
           <div
@@ -474,18 +377,17 @@ export default function DiceGuessGamePage() {
             ].map((btn) => (
               <button
                 key={btn.pct}
-                type="button"
-                disabled={!isBettingPhase}
+                disabled={!isCovered}
                 onClick={() => handleSelectPercent(btn.pct)}
                 style={{
                   padding: '8px 14px',
                   borderRadius: '8px',
                   border: '1px solid #93c5fd',
-                  backgroundColor: isBettingPhase ? '#eff6ff' : '#e2e8f0',
-                  color: isBettingPhase ? '#1d4ed8' : '#94a3b8',
+                  backgroundColor: isCovered ? '#eff6ff' : '#e2e8f0',
+                  color: isCovered ? '#1d4ed8' : '#94a3b8',
                   fontWeight: 'bold',
                   fontSize: '13px',
-                  cursor: isBettingPhase ? 'pointer' : 'not-allowed',
+                  cursor: isCovered ? 'pointer' : 'not-allowed',
                 }}
               >
                 {btn.label}
@@ -497,8 +399,8 @@ export default function DiceGuessGamePage() {
             <span style={{ fontSize: '14px', color: '#475569' }}>Nhập số tiền cụ thể:</span>
             <input
               type="text"
-              disabled={!isBettingPhase}
-              value={selectedChoice ? lockedBet : betAmount}
+              disabled={!isCovered}
+              value={betAmount}
               onChange={handleBetInputChange}
               style={{
                 width: '150px',
@@ -516,7 +418,7 @@ export default function DiceGuessGamePage() {
         </div>
       )}
 
-      {/* Thông báo kết quả sau khi mở đủ 3 viên */}
+      {/* Thông báo kết quả ván vừa mở bát */}
       {lastResult && (
         <div
           style={{
@@ -530,18 +432,18 @@ export default function DiceGuessGamePage() {
           }}
         >
           {lastResult.isWin
-            ? `CHUẨN LUÔN! Tổng ${lastResult.sum} điểm — Trúng ${lastResult.choiceLabel} (x${
-                lastResult.multiplier
-              }), lãi +${formatMoney(lastResult.netDelta)} (Nhận về ${formatMoney(
-                lastResult.totalPayout
+            ? `CHUẨN LUÔN! Tổng ${lastResult.sum} điểm (${
+                lastResult.sum >= 11 ? 'To lắm' : 'Không to lắm'
+              }) — Bạn ăn +${formatMoney(lastResult.betAmount)} (Nhận về ${formatMoney(
+                lastResult.betAmount * 2
               )})!`
-            : `TOANG RỒI! Tổng ${lastResult.sum} điểm — Trượt ${lastResult.choiceLabel}, mất -${formatMoney(
-                lastResult.betAmount
-              )}.`}
+            : `TOANG RỒI! Tổng ${lastResult.sum} điểm (${
+                lastResult.sum >= 11 ? 'To lắm' : 'Không to lắm'
+              }) — Bạn mất -${formatMoney(lastResult.betAmount)}.`}
         </div>
       )}
 
-      {/* 3 Ô CỬA CƯỢC: KHÔNG TO LẮM (x2) | 10-11 (x4) | TO LẮM (x2) */}
+      {/* 2 Ô CHỌN: TO LẮM | KHÔNG TO LẮM (hoặc nút Lắc ván mới / Chơi lại) */}
       {isOutOfMoney ? (
         <div style={{ marginBottom: '30px' }}>
           <div
@@ -558,7 +460,6 @@ export default function DiceGuessGamePage() {
             Bạn đã cháy túi (0 đ)!
           </div>
           <button
-            type="button"
             onClick={handleRestartAll}
             style={{
               padding: '16px 40px',
@@ -574,10 +475,62 @@ export default function DiceGuessGamePage() {
             Chơi lại từ đầu (2.000 đ)
           </button>
         </div>
-      ) : allRevealed ? (
+      ) : isCovered ? (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '16px',
+            marginBottom: '30px',
+          }}
+        >
+          {/* Ô 1: To lắm (11 - 18) */}
+          <button
+            onClick={() => handlePlaceBet('TO_LAM')}
+            disabled={betAmount <= 0 || betAmount > balance}
+            style={{
+              padding: '24px 16px',
+              backgroundColor: betAmount > 0 && betAmount <= balance ? '#0070f3' : '#94a3b8',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              cursor: betAmount > 0 && betAmount <= balance ? 'pointer' : 'not-allowed',
+              boxShadow: '0 4px 12px rgba(0, 112, 243, 0.3)',
+            }}
+          >
+            <div style={{ fontSize: '22px', fontWeight: 'bold', marginBottom: '6px' }}>
+              TO LẮM (11 – 18)
+            </div>
+            <div style={{ fontSize: '13px', opacity: 0.92 }}>
+              Đúng nhận gấp đôi ({formatMoney(betAmount * 2)}) • Sai mất {formatMoney(betAmount)}
+            </div>
+          </button>
+
+          {/* Ô 2: Không to lắm (3 - 10) */}
+          <button
+            onClick={() => handlePlaceBet('KHONG_TO_LAM')}
+            disabled={betAmount <= 0 || betAmount > balance}
+            style={{
+              padding: '24px 16px',
+              backgroundColor: betAmount > 0 && betAmount <= balance ? '#f59e0b' : '#94a3b8',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              cursor: betAmount > 0 && betAmount <= balance ? 'pointer' : 'not-allowed',
+              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
+            }}
+          >
+            <div style={{ fontSize: '22px', fontWeight: 'bold', marginBottom: '6px' }}>
+              KHÔNG TO LẮM (3 – 10)
+            </div>
+            <div style={{ fontSize: '13px', opacity: 0.95 }}>
+              Đúng nhận gấp đôi ({formatMoney(betAmount * 2)}) • Sai mất {formatMoney(betAmount)}
+            </div>
+          </button>
+        </div>
+      ) : (
         <div style={{ marginBottom: '30px' }}>
           <button
-            type="button"
             onClick={handleNextRound}
             style={{
               padding: '18px 44px',
@@ -591,104 +544,7 @@ export default function DiceGuessGamePage() {
               boxShadow: '0 4px 12px rgba(34, 197, 94, 0.35)',
             }}
           >
-            Tung 3 xúc xắc ván tiếp theo & Úp lại
-          </button>
-        </div>
-      ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: '14px',
-            marginBottom: '30px',
-          }}
-        >
-          {/* Ô trái: Không to lắm (3 - 10) x2 */}
-          <button
-            type="button"
-            onClick={() => handleSelectChoice('KHONG_TO_LAM')}
-            disabled={!isBettingPhase || betAmount <= 0 || betAmount > balance}
-            style={{
-              padding: '22px 14px',
-              backgroundColor:
-                selectedChoice === 'KHONG_TO_LAM'
-                  ? '#d97706'
-                  : isBettingPhase && betAmount > 0 && betAmount <= balance
-                  ? '#f59e0b'
-                  : '#94a3b8',
-              color: 'white',
-              border: selectedChoice === 'KHONG_TO_LAM' ? '3px solid #0f172a' : 'none',
-              borderRadius: '12px',
-              cursor:
-                isBettingPhase && betAmount > 0 && betAmount <= balance ? 'pointer' : 'not-allowed',
-              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
-            }}
-          >
-            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
-              KHÔNG TO LẮM (3–10)
-            </div>
-            <div style={{ fontSize: '13px', opacity: 0.95 }}>
-              Đúng ăn <strong>x2</strong> ({formatMoney((selectedChoice ? lockedBet : betAmount) * 2)})
-            </div>
-          </button>
-
-          {/* Ô giữa: 10 - 11 x4 */}
-          <button
-            type="button"
-            onClick={() => handleSelectChoice('MID_10_11')}
-            disabled={!isBettingPhase || betAmount <= 0 || betAmount > balance}
-            style={{
-              padding: '22px 14px',
-              backgroundColor:
-                selectedChoice === 'MID_10_11'
-                  ? '#7c3aed'
-                  : isBettingPhase && betAmount > 0 && betAmount <= balance
-                  ? '#8b5cf6'
-                  : '#94a3b8',
-              color: 'white',
-              border: selectedChoice === 'MID_10_11' ? '3px solid #0f172a' : 'none',
-              borderRadius: '12px',
-              cursor:
-                isBettingPhase && betAmount > 0 && betAmount <= balance ? 'pointer' : 'not-allowed',
-              boxShadow: '0 4px 12px rgba(139, 92, 246, 0.35)',
-            }}
-          >
-            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
-              10 – 11 (Ăn x4)
-            </div>
-            <div style={{ fontSize: '13px', opacity: 0.95 }}>
-              Tổng 10 hoặc 11 ăn <strong>x4</strong> (
-              {formatMoney((selectedChoice ? lockedBet : betAmount) * 4)})
-            </div>
-          </button>
-
-          {/* Ô phải: To lắm (11 - 18) x2 */}
-          <button
-            type="button"
-            onClick={() => handleSelectChoice('TO_LAM')}
-            disabled={!isBettingPhase || betAmount <= 0 || betAmount > balance}
-            style={{
-              padding: '22px 14px',
-              backgroundColor:
-                selectedChoice === 'TO_LAM'
-                  ? '#0369a1'
-                  : isBettingPhase && betAmount > 0 && betAmount <= balance
-                  ? '#0070f3'
-                  : '#94a3b8',
-              color: 'white',
-              border: selectedChoice === 'TO_LAM' ? '3px solid #0f172a' : 'none',
-              borderRadius: '12px',
-              cursor:
-                isBettingPhase && betAmount > 0 && betAmount <= balance ? 'pointer' : 'not-allowed',
-              boxShadow: '0 4px 12px rgba(0, 112, 243, 0.3)',
-            }}
-          >
-            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
-              TO LẮM (11–18)
-            </div>
-            <div style={{ fontSize: '13px', opacity: 0.95 }}>
-              Đúng ăn <strong>x2</strong> ({formatMoney((selectedChoice ? lockedBet : betAmount) * 2)})
-            </div>
+            Tung 3 xúc xắc ván tiếp theo & Che lại
           </button>
         </div>
       )}
@@ -733,7 +589,7 @@ export default function DiceGuessGamePage() {
                   —{' '}
                   {item.isWin ? (
                     <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
-                      Thắng +{formatMoney(item.netDelta)} (x{item.multiplier})
+                      Thắng +{formatMoney(item.betAmount)}
                     </span>
                   ) : (
                     <span style={{ color: '#dc2626', fontWeight: 'bold' }}>
