@@ -315,7 +315,59 @@ export default function DiceGuessGamePage() {
             padding: '18px 20px',
             borderRadius: '14px',
             backgroundColor: balance >= INITIAL_BALANCE ? '#f0fdf4' : '#fef2f2',
-            border: `2px solid ${balance >= INITIAL_BALANCE ? '#4ade80' : '#fca5a5'}`, }} > <div style={{ fontSize: '13px', fontWeight: 'bold', color: balance >= INITIAL_BALANCE ? '#15803d' : '#b91c1c', marginBottom: '4px', }} > TIỀN TỔNG HIỆN CÓ </div> <div style={{ fontSize: '32px', fontWeight: 'bold', color: balance >= INITIAL_BALANCE ? '#166534' : '#991b1b', wordBreak: 'break-word', overflowWrap: 'anywhere', }} > {formatMoney(balance)} </div> </div>  <div style={{ padding: '18px 20px', borderRadius: '14px', backgroundColor: '#eff6ff', border: '2px solid #93c5fd', }} > <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#1d4ed8', marginBottom: '4px' }}> {selectedChoice ? 'ĐANG CƯỢC VÁN NÀY' : 'TIỀN CƯỢC DỰ KIẾN'} </div> <div style={{ fontSize: '32px', fontWeight: 'bold', color: '#1e3a8a', wordBreak: 'break-word', overflowWrap: 'anywhere', }} > {formatMoney(selectedChoice ? lockedBet : betAmount)} </div> <div style={{ marginTop: '4px', fontSize: '12px', color: '#3b82f6', fontWeight: 'bold' }}> {selectedChoice ? `Cửa đã chọn: ${CHOICE_CONFIG[selectedChoice].label} (x${CHOICE_CONFIG[selectedChoice].multiplier})` : balance > 0 ? `Chiếm ${((betAmount / balance) * 100).toFixed(1)}% tiền tổng`
+            border: `2px solid ${balance >= INITIAL_BALANCE ? '#4ade80' : '#fca5a5'}`,
+          }}
+        >
+          <div
+            style={{
+              fontSize: '13px',
+              fontWeight: 'bold',
+              color: balance >= INITIAL_BALANCE ? '#15803d' : '#b91c1c',
+              marginBottom: '4px',
+            }}
+          >
+            TIỀN TỔNG HIỆN CÓ
+          </div>
+          <div
+            style={{
+              fontSize: '32px',
+              fontWeight: 'bold',
+              color: balance >= INITIAL_BALANCE ? '#166534' : '#991b1b',
+              wordBreak: 'break-word',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {formatMoney(balance)}
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '18px 20px',
+            borderRadius: '14px',
+            backgroundColor: '#eff6ff',
+            border: '2px solid #93c5fd',
+          }}
+        >
+          <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#1d4ed8', marginBottom: '4px' }}>
+            {selectedChoice ? 'ĐANG CƯỢC VÁN NÀY' : 'TIỀN CƯỢC DỰ KIẾN'}
+          </div>
+          <div
+            style={{
+              fontSize: '32px',
+              fontWeight: 'bold',
+              color: '#1e3a8a',
+              wordBreak: 'break-word',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {formatMoney(selectedChoice ? lockedBet : betAmount)}
+          </div>
+          <div style={{ marginTop: '4px', fontSize: '12px', color: '#3b82f6', fontWeight: 'bold' }}>
+            {selectedChoice
+              ? `Cửa đã chọn: ${CHOICE_CONFIG[selectedChoice].label} (x${CHOICE_CONFIG[selectedChoice].multiplier})`
+              : balance > 0
+              ? `Chiếm ${((betAmount / balance) * 100).toFixed(1)}% tiền tổng`
               : 'Hết vốn'}
           </div>
         </div>
@@ -341,4 +393,369 @@ export default function DiceGuessGamePage() {
         >
           {isBettingPhase && '3 XÚC XẮC ĐÃ TUNG XONG — HÃY CHỌN CỬA CƯỢC BÊN DƯỚI ĐỂ MỞ'}
           {isRevealingPhase &&
-            `BẤM VÀO TỪNG VIÊN XÚC XẮC ĐỂ LẬT KẾT QUẢ (ĐÃ MỞ: ${revealedSum} ĐIỂM)`} {allRevealed && `KẾT QUẢ CUỐI CÙNG: ${dice[0]} + ${dice[1]} +${dice
+            `BẤM VÀO TỪNG VIÊN XÚC XẮC ĐỂ LẬT KẾT QUẢ (ĐÃ MỞ: ${revealedSum} ĐIỂM)`}
+          {allRevealed &&
+            `KẾT QUẢ CUỐI CÙNG: ${dice[0]} + ${dice[1]} + ${dice[2]} = ${diceSum} ĐIỂM`}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            gap: '20px',
+            justifyContent: 'center',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+          }}
+        >
+          {dice.map((val, idx) => renderDieCard(val, idx))}
+        </div>
+
+        {isRevealingPhase && (
+          <div style={{ marginTop: '18px' }}>
+            <button
+              type="button"
+              onClick={handleRevealAll}
+              style={{
+                padding: '8px 18px',
+                borderRadius: '8px',
+                border: '1px solid #94a3b8',
+                backgroundColor: '#ffffff',
+                color: '#334155',
+                fontSize: '13px',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              Mở nhanh tất cả xúc xắc còn lại
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Bộ chọn mức tiền cược trên tiền tổng */}
+      {!isOutOfMoney && (
+        <div
+          style={{
+            padding: '18px 20px',
+            borderRadius: '14px',
+            backgroundColor: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            marginBottom: '20px',
+            opacity: isBettingPhase ? 1 : 0.65,
+          }}
+        >
+          <div
+            style={{
+              fontSize: '14px',
+              fontWeight: 'bold',
+              color: '#334155',
+              marginBottom: '12px',
+            }}
+          >
+            Chọn phần tiền muốn cược từ tiền tổng:
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: '10px',
+              flexWrap: 'wrap',
+              marginBottom: '12px',
+            }}
+          >
+            {[
+              { label: '10%', pct: 10 },
+              { label: '25%', pct: 25 },
+              { label: '50%', pct: 50 },
+              { label: '75%', pct: 75 },
+              { label: 'Tất tay (100%)', pct: 100 },
+            ].map((btn) => (
+              <button
+                key={btn.pct}
+                type="button"
+                disabled={!isBettingPhase}
+                onClick={() => handleSelectPercent(btn.pct)}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #93c5fd',
+                  backgroundColor: isBettingPhase ? '#eff6ff' : '#e2e8f0',
+                  color: isBettingPhase ? '#1d4ed8' : '#94a3b8',
+                  fontWeight: 'bold',
+                  fontSize: '13px',
+                  cursor: isBettingPhase ? 'pointer' : 'not-allowed',
+                }}
+              >
+                {btn.label}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '14px', color: '#475569' }}>Nhập số tiền cụ thể:</span>
+            <input
+              type="text"
+              disabled={!isBettingPhase}
+              value={selectedChoice ? lockedBet : betAmount}
+              onChange={handleBetInputChange}
+              style={{
+                width: '150px',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                border: '2px solid #cbd5e1',
+                fontSize: '16px',
+                fontWeight: 'bold',
+                textAlign: 'right',
+                color: '#0f172a',
+              }}
+            />
+            <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#475569' }}>đ</span>
+          </div>
+        </div>
+      )}
+
+      {/* Thông báo kết quả sau khi mở đủ 3 viên */}
+      {lastResult && (
+        <div
+          style={{
+            padding: '14px 16px',
+            backgroundColor: lastResult.isWin ? '#dcfce7' : '#fee2e2',
+            color: lastResult.isWin ? '#166534' : '#991b1b',
+            borderRadius: '10px',
+            marginBottom: '20px',
+            fontSize: '16px',
+            fontWeight: 'bold',
+          }}
+        >
+          {lastResult.isWin
+            ? `CHUẨN LUÔN! Tổng ${lastResult.sum} điểm — Trúng ${lastResult.choiceLabel} (x${
+                lastResult.multiplier
+              }), lãi +${formatMoney(lastResult.netDelta)} (Nhận về ${formatMoney(
+                lastResult.totalPayout
+              )})!`
+            : `TOANG RỒI! Tổng ${lastResult.sum} điểm — Trượt ${lastResult.choiceLabel}, mất -${formatMoney(
+                lastResult.betAmount
+              )}.`}
+        </div>
+      )}
+
+      {/* 3 Ô CỬA CƯỢC: KHÔNG TO LẮM (x2) | 10-11 (x4) | TO LẮM (x2) */}
+      {isOutOfMoney ? (
+        <div style={{ marginBottom: '30px' }}>
+          <div
+            style={{
+              padding: '16px',
+              backgroundColor: '#fef3c7',
+              color: '#92400e',
+              borderRadius: '12px',
+              marginBottom: '16px',
+              fontSize: '18px',
+              fontWeight: 'bold',
+            }}
+          >
+            Bạn đã cháy túi (0 đ)!
+          </div>
+          <button
+            type="button"
+            onClick={handleRestartAll}
+            style={{
+              padding: '16px 40px',
+              backgroundColor: '#0f172a',
+              color: 'white',
+              border: 'none',
+              borderRadius: '10px',
+              fontSize: '18px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+            }}
+          >
+            Chơi lại từ đầu (2.000 đ)
+          </button>
+        </div>
+      ) : allRevealed ? (
+        <div style={{ marginBottom: '30px' }}>
+          <button
+            type="button"
+            onClick={handleNextRound}
+            style={{
+              padding: '18px 44px',
+              backgroundColor: '#22c55e',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              fontSize: '18px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(34, 197, 94, 0.35)',
+            }}
+          >
+            Tung 3 xúc xắc ván tiếp theo & Úp lại
+          </button>
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '14px',
+            marginBottom: '30px',
+          }}
+        >
+          {/* Ô trái: Không to lắm (3 - 10) x2 */}
+          <button
+            type="button"
+            onClick={() => handleSelectChoice('KHONG_TO_LAM')}
+            disabled={!isBettingPhase || betAmount <= 0 || betAmount > balance}
+            style={{
+              padding: '22px 14px',
+              backgroundColor:
+                selectedChoice === 'KHONG_TO_LAM'
+                  ? '#d97706'
+                  : isBettingPhase && betAmount > 0 && betAmount <= balance
+                  ? '#f59e0b'
+                  : '#94a3b8',
+              color: 'white',
+              border: selectedChoice === 'KHONG_TO_LAM' ? '3px solid #0f172a' : 'none',
+              borderRadius: '12px',
+              cursor:
+                isBettingPhase && betAmount > 0 && betAmount <= balance ? 'pointer' : 'not-allowed',
+              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
+            }}
+          >
+            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
+              KHÔNG TO LẮM (3–10)
+            </div>
+            <div style={{ fontSize: '13px', opacity: 0.95 }}>
+              Đúng ăn <strong>x2</strong> ({formatMoney((selectedChoice ? lockedBet : betAmount) * 2)})
+            </div>
+          </button>
+
+          {/* Ô giữa: 10 - 11 x4 */}
+          <button
+            type="button"
+            onClick={() => handleSelectChoice('MID_10_11')}
+            disabled={!isBettingPhase || betAmount <= 0 || betAmount > balance}
+            style={{
+              padding: '22px 14px',
+              backgroundColor:
+                selectedChoice === 'MID_10_11'
+                  ? '#7c3aed'
+                  : isBettingPhase && betAmount > 0 && betAmount <= balance
+                  ? '#8b5cf6'
+                  : '#94a3b8',
+              color: 'white',
+              border: selectedChoice === 'MID_10_11' ? '3px solid #0f172a' : 'none',
+              borderRadius: '12px',
+              cursor:
+                isBettingPhase && betAmount > 0 && betAmount <= balance ? 'pointer' : 'not-allowed',
+              boxShadow: '0 4px 12px rgba(139, 92, 246, 0.35)',
+            }}
+          >
+            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
+              10 – 11 (Ăn x4)
+            </div>
+            <div style={{ fontSize: '13px', opacity: 0.95 }}>
+              Tổng 10 hoặc 11 ăn <strong>x4</strong> (
+              {formatMoney((selectedChoice ? lockedBet : betAmount) * 4)})
+            </div>
+          </button>
+
+          {/* Ô phải: To lắm (11 - 18) x2 */}
+          <button
+            type="button"
+            onClick={() => handleSelectChoice('TO_LAM')}
+            disabled={!isBettingPhase || betAmount <= 0 || betAmount > balance}
+            style={{
+              padding: '22px 14px',
+              backgroundColor:
+                selectedChoice === 'TO_LAM'
+                  ? '#0369a1'
+                  : isBettingPhase && betAmount > 0 && betAmount <= balance
+                  ? '#0070f3'
+                  : '#94a3b8',
+              color: 'white',
+              border: selectedChoice === 'TO_LAM' ? '3px solid #0f172a' : 'none',
+              borderRadius: '12px',
+              cursor:
+                isBettingPhase && betAmount > 0 && betAmount <= balance ? 'pointer' : 'not-allowed',
+              boxShadow: '0 4px 12px rgba(0, 112, 243, 0.3)',
+            }}
+          >
+            <div style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '6px' }}>
+              TO LẮM (11–18)
+            </div>
+            <div style={{ fontSize: '13px', opacity: 0.95 }}>
+              Đúng ăn <strong>x2</strong> ({formatMoney((selectedChoice ? lockedBet : betAmount) * 2)})
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Lịch sử các ván đã chơi */}
+      {history.length > 0 && (
+        <div style={{ textAlign: 'left', marginTop: '20px' }}>
+          <h3
+            style={{
+              fontSize: '16px',
+              color: '#494155',
+              borderBottom: '2px solid #e2e8f0',
+              paddingBottom: '8px',
+              marginBottom: '12px',
+            }}
+          >
+            Lịch sử ván đấu ({history.length})
+          </h3>
+          <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
+            {history.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '10px 14px',
+                  marginBottom: '8px',
+                  borderRadius: '8px',
+                  backgroundColor: item.isWin ? '#f0fdf4' : '#fef2f2',
+                  border: `1px solid ${item.isWin ? '#bbf7d0' : '#fecaca'}`,
+                  fontSize: '14px',
+                }}
+              >
+                <span>
+                  <strong>[Ván #{item.roundNumber}]:</strong> Chọn{' '}
+                  <strong>{item.choiceLabel}</strong> • Ra{' '}
+                  <strong>
+                    [{item.dice.join('-')}] = {item.sum}
+                  </strong>{' '}
+                  —{' '}
+                  {item.isWin ? (
+                    <span style={{ color: '#16a34a', fontWeight: 'bold' }}>
+                      Thắng +{formatMoney(item.netDelta)} (x{item.multiplier})
+                    </span>
+                  ) : (
+                    <span style={{ color: '#dc2626', fontWeight: 'bold' }}>
+                      Thua -{formatMoney(item.betAmount)}
+                    </span>
+                  )}
+                </span>
+                <span
+                  style={{
+                    fontWeight: 'bold',
+                    color: '#0f172a',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  Tổng: {formatMoney(item.balanceAfter)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
