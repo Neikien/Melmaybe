@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 
-// [MỤC NGOÀI TAB] Dữ liệu mẫu & số liệu thực nghiệm (đồng bộ Tateno et al., 1994 & results.json)
+// [MỤC NGOÀI TAB] Dữ liệu mẫu & số liệu thực nghiệm
 const PRESETS = [
   {
     id: 'report5',
@@ -30,7 +30,7 @@ const PRESETS = [
   {
     id: 'sat4',
     name: '4 loài bão hòa (p = 1.0)',
-    desc: 'Mỗi cột 4 nucleotide đều khác nhau (A, C, G, T). JC69 cần chặn trần (jc_cap = 5.0) để tránh lỗi logarit.',
+    desc: 'Mỗi cột 4 nucleotide đều khác nhau (A, C, G, T). JC69 cần chặn trần để tránh lỗi logarit.',
     seqs: [
       { id: 'A', seq: 'ACGTACGT' },
       { id: 'B', seq: 'CGTACGTA' },
@@ -137,38 +137,31 @@ const SCALABILITY_DATA = [
   { n: 20, exactTime: null,   exactRam: null,    nniTime: 0.4678, nniRam: 712.5, njTime: 0.0134, njRam: 88.1, nniRF: 0.0000 },
 ];
 
-// [MỤC NGOÀI TAB] Hàm tính toán thuật toán (học từ neighbor_joining.py & fitch_parsimony.py)
+// [MỤC NGOÀI TAB] Hàm tính toán thuật toán
 const isTransition = (a, b) =>
   (a === 'A' && b === 'G') || (a === 'G' && b === 'A') ||
   (a === 'C' && b === 'T') || (a === 'T' && b === 'C');
 
-function computePairwiseDistance(s1, s2, model = 'p', jcCap = 5.0) {
+function computePairwiseDistance(s1, s2, model = 'p') {
   const L = Math.min(s1.length, s2.length);
   if (L === 0) return { dist: 0, saturated: false };
   let P = 0;
   let Q = 0;
-  let valid = 0;
   for (let i = 0; i < L; i++) {
-    const a = s1[i];
-    const b = s2[i];
-    if ('ATCG'.includes(a) && 'ATCG'.includes(b)) {
-      valid++;
-      if (a !== b) {
-        if (isTransition(a, b)) P++;
-        else Q++;
-      }
+    if (s1[i] !== s2[i]) {
+      if (isTransition(s1[i], s2[i])) P++;
+      else Q++;
     }
   }
-  if (valid === 0) return { dist: 0, saturated: false };
-  const pRatio = P / valid;
-  const qRatio = Q / valid;
+  const pRatio = P / L;
+  const qRatio = Q / L;
   const pTotal = pRatio + qRatio;
 
   if (model === 'p') return { dist: pTotal, saturated: false };
   if (model === 'jc69') {
-    const arg = 1.0 - (4.0 / 3.0) * pTotal;
+    const arg = 1 - (4 / 3) * pTotal;
     if (arg <= 1e-9) {
-      return { dist: jcCap, saturated: true };
+      return { dist: 5.0, saturated: true };
     }
     return { dist: -0.75 * Math.log(arg), saturated: false };
   }
@@ -180,11 +173,10 @@ function computePairwiseDistance(s1, s2, model = 'p', jcCap = 5.0) {
   return { dist: pTotal, saturated: false };
 }
 
-function runNeighborJoiningSteps(taxa, model = 'p', clampNegative = false) {
+function runNeighborJoiningSteps(taxa, model = 'p') {
   const n = taxa.length;
   let active = taxa.map((t) => ({ id: t.id, label: t.id }));
   let saturatedPairs = 0;
-
   let D = Array.from({ length: n }, (_, i) =>
     Array.from({ length: n }, (_, j) => {
       if (i === j) return 0;
@@ -211,7 +203,7 @@ function runNeighborJoiningSteps(taxa, model = 'p', clampNegative = false) {
         const qVal = (r - 2) * D[i][j] - rowSums[i] - rowSums[j];
         Q[i][j] = qVal;
         Q[j][i] = qVal;
-        if (qVal < minQ - 1e-12) {
+        if (qVal < minQ) {
           minQ = qVal;
           minI = i;
           minJ = j;
@@ -220,13 +212,8 @@ function runNeighborJoiningSteps(taxa, model = 'p', clampNegative = false) {
     }
 
     const dij = D[minI][minJ];
-    let deltaI = 0.5 * dij + (rowSums[minI] - rowSums[minJ]) / (2 * (r - 2));
-    let deltaJ = dij - deltaI;
-    if (clampNegative) {
-      deltaI = Math.max(0.0, deltaI);
-      deltaJ = Math.max(0.0, deltaJ);
-    }
-
+    const deltaI = 0.5 * dij + (rowSums[minI] - rowSums[minJ]) / (2 * (r - 2));
+    const deltaJ = dij - deltaI;
     const newNodeName = `U${internalIdx++}`;
 
     steps.push({
@@ -271,13 +258,10 @@ function runNeighborJoiningSteps(taxa, model = 'p', clampNegative = false) {
     D = nextD;
   }
 
-  let finalDist = D[0][1];
-  if (clampNegative) finalDist = Math.max(0.0, finalDist);
-
   return {
     steps,
     finalPair: active.map((a) => a.label),
-    finalDist,
+    finalDist: D[0][1],
     saturatedPairs,
     totalPairs: (n * (n - 1)) / 2,
   };
@@ -344,13 +328,8 @@ export default function BioPhylogenyApp() {
   const [fitchStep, setFitchStep] = useState(0);
   const [fitchTopologyIdx, setFitchTopologyIdx] = useState(0);
   const [njModel, setNjModel] = useState('p');
-  const [clampNegative, setClampNegative] = useState(false);
   const [njStepIdx, setNjStepIdx] = useState(0);
   const [inputWarning, setInputWarning] = useState('');
-  const [showFastBox, setShowFastBox] = useState(false);
-  const [rawText, setRawText] = useState(
-    PRESETS[0].seqs.map((t) => `${t.id}: ${t.seq}`).join('\n')
-  );
 
   const [modelTree, setModelTree] = useState('B');
   const [rateType, setRateType] = useState('equal');
@@ -367,19 +346,14 @@ export default function BioPhylogenyApp() {
   const [condHighR, setCondHighR] = useState(true);
   const [condGamma, setCondGamma] = useState(false);
 
-  const syncTaxaAndReset = (nextTaxa) => {
-    setTaxa(nextTaxa);
-    setRawText(nextTaxa.map((t) => `${t.id}: ${t.seq}`).join('\n'));
-    setSelectedSite(0);
-    setFitchStep(0);
-    setNjStepIdx(0);
-  };
-
   const handleSelectPreset = (p) => {
     setPresetId(p.id);
+    setTaxa(p.seqs.map((item) => ({ ...item })));
+    setSelectedSite(0);
+    setFitchStep(0);
     setFitchTopologyIdx(0);
+    setNjStepIdx(0);
     setInputWarning('');
-    syncTaxaAndReset(p.seqs.map((item) => ({ ...item })));
   };
 
   const handleSeqEdit = (idx, rawVal) => {
@@ -390,52 +364,10 @@ export default function BioPhylogenyApp() {
       setInputWarning('');
     }
     const cleaned = upper.replace(/[^ATCG]/g, '').slice(0, 16);
-    const next = taxa.map((t, i) => (i === idx ? { ...t, seq: cleaned } : t));
-    syncTaxaAndReset(next);
-  };
-
-  const handleApplyRawText = () => {
-    const lines = rawText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const parsed = [];
-    let curId = null;
-    let buf = [];
-
-    for (const ln of lines) {
-      if (ln.startsWith('>')) {
-        if (curId) parsed.push({ id: curId, seq: buf.join('').replace(/[^ATCG]/gi, '').toUpperCase().slice(0, 16) });
-        curId = ln.slice(1).trim().split(/\s+/)[0] || `T${parsed.length + 1}`;
-        buf = [];
-      } else if (curId) {
-        buf.push(ln);
-      } else {
-        const sep = ln.includes(':') ? ':' : null;
-        if (sep) {
-          const [k, v] = ln.split(':');
-          parsed.push({ id: k.trim() || `T${parsed.length + 1}`, seq: (v || '').replace(/[^ATCG]/gi, '').toUpperCase().slice(0, 16) });
-        } else {
-          const parts = ln.split(/\s+/);
-          if (parts.length >= 2) {
-            parsed.push({ id: parts[0], seq: parts.slice(1).join('').replace(/[^ATCG]/gi, '').toUpperCase().slice(0, 16) });
-          }
-        }
-      }
-    }
-    if (curId) {
-      parsed.push({ id: curId, seq: buf.join('').replace(/[^ATCG]/gi, '').toUpperCase().slice(0, 16) });
-    }
-
-    if (parsed.length < 3 || parsed.length > 6) {
-      setInputWarning('Vui lòng nhập từ 3 đến 6 trình tự (FASTA hoặc Tên: Chuỗi).');
-      return;
-    }
-    setInputWarning('');
-    setPresetId('custom');
-    setFitchTopologyIdx(0);
-    syncTaxaAndReset(parsed);
-    setShowFastBox(false);
+    setTaxa((prev) => prev.map((t, i) => (i === idx ? { ...t, seq: cleaned } : t)));
+    setSelectedSite(0);
+    setFitchStep(0);
+    setNjStepIdx(0);
   };
 
   const handleSelectSite = (cIdx) => {
@@ -444,8 +376,7 @@ export default function BioPhylogenyApp() {
   };
 
   const handleToggleTopology = () => {
-    const maxTopos = taxa.length === 5 ? 2 : 3;
-    setFitchTopologyIdx((prev) => (prev + 1) % maxTopos);
+    setFitchTopologyIdx((prev) => (prev === 0 ? 1 : 0));
     setFitchStep(0);
   };
 
@@ -458,10 +389,6 @@ export default function BioPhylogenyApp() {
         : [['A', 'B'], ['E', ['C', 'D']]];
     }
     const ids = taxa.map((t) => t.id);
-    if (taxa.length === 3) return [ids[0], [ids[1], ids[2]]];
-    if (taxa.length >= 6) {
-      return [[ids[0], ids[1]], [[ids[2], ids[3]], [ids[4], ids[5]]]];
-    }
     if (fitchTopologyIdx === 0) return [[ids[0], ids[1]], [ids[2], ids[3]]];
     if (fitchTopologyIdx === 1) return [[ids[0], ids[2]], [ids[1], ids[3]]];
     return [[ids[0], ids[3]], [ids[1], ids[2]]];
@@ -485,10 +412,7 @@ export default function BioPhylogenyApp() {
   const ambiguousSitesCount = fitchAllSites.filter((t) => t.hasTie).length;
   const currentFitchTree = fitchAllSites[selectedSite] || fitchAllSites[0];
 
-  const njComputation = useMemo(
-    () => runNeighborJoiningSteps(taxa, njModel, clampNegative),
-    [taxa, njModel, clampNegative]
-  );
+  const njComputation = useMemo(() => runNeighborJoiningSteps(taxa, njModel), [taxa, njModel]);
   const safeNjStepIdx = Math.min(njStepIdx, Math.max(0, njComputation.steps.length - 1));
   const currentNjStep = njComputation.steps[safeNjStepIdx];
 
@@ -510,7 +434,7 @@ export default function BioPhylogenyApp() {
     }));
 
     const t0 = performance.now();
-    runNeighborJoiningSteps(simTaxa, 'k2p', clampNegative);
+    runNeighborJoiningSteps(simTaxa, 'k2p');
     const njMs = Math.max(0.05, performance.now() - t0);
 
     const t1 = performance.now();
@@ -618,7 +542,7 @@ export default function BioPhylogenyApp() {
       transition: 'all 0.15s ease',
       backgroundColor: active ? '#ffffff' : 'transparent',
       color: active ? '#0f172a' : '#475569',
-      boxShadow: active ? '0 2px 6px rgba(15,23,22,0.08)' : 'none',
+      boxShadow: active ? '0 2px 6px rgba(15,23,42,0.08)' : 'none',
     }),
     card: {
       backgroundColor: '#ffffff',
@@ -661,27 +585,21 @@ export default function BioPhylogenyApp() {
       return 1 + Math.max(...node.children.map(computeDepth));
     }
 
-    function layout(node, currentDepthFromRoot = 0) {
+    function layout(node) {
       if (node.isLeaf) {
         const y = 55 + (leafCounter * leafAreaHeight) / Math.max(1, totalLeaves - 1);
         leafCounter++;
-        return { ...node, x: leafX, y, depthFromRoot: currentDepthFromRoot };
+        return { ...node, x: leafX, y };
       }
-      const leftL = layout(node.children[0], currentDepthFromRoot + 1);
-      const rightL = layout(node.children[1], currentDepthFromRoot + 1);
+      const leftL = layout(node.children[0]);
+      const rightL = layout(node.children[1]);
       const childDepth = computeDepth(node);
       const x = leafX - childDepth * stepX;
       const y = (leftL.y + rightL.y) / 2;
-      return {
-        ...node,
-        x,
-        y,
-        depthFromRoot: currentDepthFromRoot,
-        children: [leftL, rightL],
-      };
+      return { ...node, x, y, children: [leftL, rightL] };
     }
 
-    const laidOut = layout(tree, 0);
+    const laidOut = layout(tree);
 
     const edges = [];
     const nodes = [];
@@ -860,12 +778,6 @@ export default function BioPhylogenyApp() {
                       {p.name}
                     </button>
                   ))}
-                  <button
-                    style={styles.pillBtn(showFastBox, '#475569')}
-                    onClick={() => setShowFastBox((v) => !v)}
-                  >
-                    {showFastBox ? 'Đóng FASTA' : 'Nhập FASTA / Chuỗi'}
-                  </button>
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -883,26 +795,6 @@ export default function BioPhylogenyApp() {
                   </button>
                 </div>
               </div>
-
-              {showFastBox && (
-                <div style={{ marginBottom: '12px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                    Dán chuỗi dạng FASTA (&gt;A) hoặc Tên: Chuỗi (3–6 loài, tối đa 16 nt):
-                  </div>
-                  <textarea
-                    value={rawText}
-                    onChange={(e) => setRawText(e.target.value)}
-                    rows={4}
-                    style={{ width: '100%', fontFamily: 'monospace', fontSize: '12.5px', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', marginBottom: '8px' }}
-                  />
-                  <button
-                    onClick={handleApplyRawText}
-                    style={{ padding: '6px 14px', borderRadius: '7px', border: 'none', backgroundColor: '#0f172a', color: '#fff', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
-                  >
-                    Nạp chuỗi vào mô phỏng
-                  </button>
-                </div>
-              )}
 
               {inputWarning && (
                 <div style={{ backgroundColor: '#fef2f2', color: '#b91c1c', padding: '6px 12px', borderRadius: '8px', fontSize: '12.5px', marginBottom: '10px', border: '1px solid #fecaca' }}>
@@ -964,14 +856,12 @@ export default function BioPhylogenyApp() {
                     ))}
                   </div>
 
-                  <div style={{ backgroundColor: '#0f172a', color: '#fff', padding: '8px 14px', borderRadius: '10px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                    <div>
-                      <span style={{ color: '#94a3b8' }}>Tổng điểm: </span>
-                      <strong style={{ fontSize: '18px', color: '#38bdf8' }}>{totalFitchScore}</strong>
-                    </div>
-                    <div style={{ fontSize: '11.5px', color: '#fbbf24' }}>
-                      Cột đa nghiệm tổ tiên: <strong>{ambiguousSitesCount}/{seqLen}</strong>
-                    </div>
+                  <div style={{ backgroundColor: '#0f172a', color: '#fff', padding: '8px 14px', borderRadius: '10px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ color: '#94a3b8' }}>Tổng điểm:</span>
+                    <strong style={{ fontSize: '18px', color: '#38bdf8' }}>{totalFitchScore}</strong>
+                    <span style={{ fontSize: '11.5px', color: '#fbbf24' }}>
+                      Đa nghiệm: <strong>{ambiguousSitesCount}/{seqLen}</strong>
+                    </span>
                     <span style={{ fontSize: '11.5px', color: '#cbd5e1' }}>
                       {taxa.length === 5
                         ? fitchTopologyIdx === 0
@@ -998,14 +888,6 @@ export default function BioPhylogenyApp() {
                         {m.label}
                       </button>
                     ))}
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: '#334155', marginLeft: '6px', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={clampNegative}
-                        onChange={(e) => { setClampNegative(e.target.checked); setNjStepIdx(0); }}
-                      />
-                      Chặn nhánh âm ≥ 0
-                    </label>
                   </div>
                   <div style={{ fontSize: '12.5px', color: njComputation.saturatedPairs > 0 ? '#b45309' : '#065f46', fontWeight: 600 }}>
                     {njModel === 'jc69'
