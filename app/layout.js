@@ -22,19 +22,18 @@ const playfair = Playfair_Display({
   weight: ["400", "600"],
 });
 
-// Component con: Chỉ chịu trách nhiệm hiển thị Header, Footer và Logic BookingBar
 function InnerLayout({ children }) {
   const pathname = usePathname();
   const { isBookingOpen } = useBooking();
   const isHomePage = pathname === "/";
+  const isFitchNj = pathname?.startsWith("/fitchnj");
 
   return (
     <>
-      <Header />
+      {!isFitchNj && <Header />}
 
       {/* Booking Bar Logic */}
-      {/* Chỉ hiển thị nếu KHÔNG PHẢI trang chủ (vì trang chủ có cái to đùng rồi) */}
-      {!isHomePage && (
+      {!isHomePage && !isFitchNj && (
         <div
           className={`fixed top-[100px] left-0 w-full z-40 flex justify-center px-5 transition-all duration-500 ease-in-out transform ${
             isBookingOpen
@@ -50,13 +49,13 @@ function InnerLayout({ children }) {
 
       {/* Main Content */}
       <div className="flex-grow">{children}</div>
-        <Chatbot />
-      <Footer />
+
+      {!isFitchNj && <Chatbot />}
+      {!isFitchNj && <Footer />}
     </>
   );
 }
 
-// RootLayout: Chịu trách nhiệm cấu trúc HTML gốc
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className="scroll-smooth" suppressHydrationWarning={true}>
@@ -74,9 +73,7 @@ export default function RootLayout({ children }) {
         suppressHydrationWarning={true}
         className={`${inter.variable} ${playfair.variable} font-sans text-primary bg-white antialiased flex flex-col min-h-screen relative`}
       >
-        {/* AuthProvider bao bọc toàn bộ */}
         <AuthProvider>
-          {/* BookingProvider bao bọc bên trong để InnerLayout dùng được useBooking */}
           <BookingProvider>
             <InnerLayout>{children}</InnerLayout>
           </BookingProvider>
