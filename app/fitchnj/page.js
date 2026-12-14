@@ -2,14 +2,11 @@
 
 import React, { useState, useMemo } from 'react';
 
-// ============================================================================
-// 1. DỮ LIỆU MẪU & SỐ LIỆU THỰC NGHIỆM TỪ BÁO CÁO (TATENO ET AL. 1994)
-// ============================================================================
-
+// [MỤC NGOÀI TAB] Dữ liệu mẫu & số liệu thực nghiệm
 const PRESETS = [
   {
     id: 'report5',
-    name: 'Ví dụ báo cáo: 5 loài (L = 8) — Hiện tượng LBA',
+    name: '5 loài (L=8) — LBA',
     desc: 'A, B gần nhau; C, D gần nhau; E phân kỳ xa (p = 0.75–1.00) kéo cặp (C, E) lại gần nhau ở Fitch (RF = 2.0).',
     seqs: [
       { id: 'A', seq: 'AAACCCAA' },
@@ -18,11 +15,10 @@ const PRESETS = [
       { id: 'D', seq: 'TTTCCCGT' },
       { id: 'E', seq: 'GGGGGGGG' },
     ],
-    fitchTree: '(A, (B, ((C, E), D)))',
   },
   {
     id: 'conflict4',
-    name: 'Trường hợp biên: 4 loài xung đột đối xứng (Đa nghiệm)',
+    name: '4 loài xung đột đối xứng',
     desc: 'Bộ chuỗi A: AAA, B: ACC, C: CAC, D: CCA — Cả 3/3 cây không gốc đều đồng tối ưu với 5 đột biến.',
     seqs: [
       { id: 'A', seq: 'AAA' },
@@ -30,11 +26,10 @@ const PRESETS = [
       { id: 'C', seq: 'CAC' },
       { id: 'D', seq: 'CCA' },
     ],
-    fitchTree: '((A, B), (C, D))',
   },
   {
     id: 'sat4',
-    name: 'Trường hợp biên: 4 loài bão hòa đột biến (p = 1.0)',
+    name: '4 loài bão hòa (p = 1.0)',
     desc: 'Mỗi cột 4 nucleotide đều khác nhau (A, C, G, T). JC69 cần chặn trần để tránh lỗi logarit.',
     seqs: [
       { id: 'A', seq: 'ACGTACGT' },
@@ -42,11 +37,9 @@ const PRESETS = [
       { id: 'C', seq: 'GTACGTAC' },
       { id: 'D', seq: 'TACGTACG' },
     ],
-    fitchTree: '((A, B), (C, D))',
   },
 ];
 
-// Bảng 2.1: Tỷ lệ tái dựng đúng P(%) - Equal Rate
 const DATA_EQUAL_RATE = {
   A: {
     0.5: { MP: 99.4, NJD: 99.9, NJK: 99.9, 'NJG(0.5)': 100.0, 'NJG(1)': 100.0, 'NJG(2)': 100.0 },
@@ -65,7 +58,6 @@ const DATA_EQUAL_RATE = {
   },
 };
 
-// Bảng 2.2: Tỷ lệ tái dựng đúng P(%) - Gamma (a = 0.5 và a = 2.0)
 const DATA_GAMMA_RATE = {
   A: {
     '0.5': {
@@ -89,7 +81,6 @@ const DATA_GAMMA_RATE = {
   },
 };
 
-// Bảng 2.3: Ước lượng độ dài nhánh trung bình (x 10^-2) trên Tree A (Equal Rate)
 const BRANCH_LENGTH_A = {
   0.5: {
     b1: { MP: 5.65, NJD: 5.03, NJK: 5.03, 'NJG(0.5)': -1.76,  'NJG(1)': 2.86,  'NJG(2)': 4.16,  trueVal: 5.0 },
@@ -103,7 +94,6 @@ const BRANCH_LENGTH_A = {
   },
 };
 
-// Dữ liệu Mở rộng theo số loài n (Mục 2.3 trong báo cáo)
 const SCALABILITY_DATA = [
   { n: 4,  exactTime: 0.0011, exactRam: 20.5,    nniTime: 0.0011, nniRam: 20.5,  njTime: 0.0004, njRam: 4.1,  nniRF: 0.0000 },
   { n: 5,  exactTime: 0.0040, exactRam: 102.4,   nniTime: 0.0040, nniRam: 102.4, njTime: 0.0007, njRam: 4.8,  nniRF: 0.0000 },
@@ -116,10 +106,7 @@ const SCALABILITY_DATA = [
   { n: 20, exactTime: null,   exactRam: null,    nniTime: 0.4678, nniRam: 712.5, njTime: 0.0134, njRam: 88.1, nniRF: 0.0000 },
 ];
 
-// ============================================================================
-// 2. CÁC HÀM TÍNH TOÁN THUẬT TOÁN (FITCH PARSIMONY & NEIGHBOR-JOINING)
-// ============================================================================
-
+// [MỤC NGOÀI TAB] Hàm tính toán thuật toán
 const isTransition = (a, b) =>
   (a === 'A' && b === 'G') || (a === 'G' && b === 'A') ||
   (a === 'C' && b === 'T') || (a === 'T' && b === 'C');
@@ -127,8 +114,8 @@ const isTransition = (a, b) =>
 function computePairwiseDistance(s1, s2, model = 'p') {
   const L = Math.min(s1.length, s2.length);
   if (L === 0) return 0;
-  let P = 0; // transition
-  let Q = 0; // transversion
+  let P = 0;
+  let Q = 0;
   for (let i = 0; i < L; i++) {
     if (s1[i] !== s2[i]) {
       if (isTransition(s1[i], s2[i])) P++;
@@ -141,7 +128,7 @@ function computePairwiseDistance(s1, s2, model = 'p') {
 
   if (model === 'p') return pTotal;
   if (model === 'jc69') {
-    const safeP = Math.min(pTotal, 0.749); // chặn trần tránh log(<=0) như mục 2.1.4
+    const safeP = Math.min(pTotal, 0.749);
     return -0.75 * Math.log(1 - (4 / 3) * safeP);
   }
   if (model === 'k2p') {
@@ -152,7 +139,6 @@ function computePairwiseDistance(s1, s2, model = 'p') {
   return pTotal;
 }
 
-// Chạy NJ đầy đủ và lưu lịch sử từng bước gom cụm
 function runNeighborJoiningSteps(taxa, model = 'p') {
   const n = taxa.length;
   let active = taxa.map((t) => ({ id: t.id, label: t.id }));
@@ -204,7 +190,6 @@ function runNeighborJoiningSteps(taxa, model = 'p') {
       deltaJ,
     });
 
-    // Cập nhật ma trận khoảng cách mới
     const nextActive = [];
     const oldIndices = [];
     for (let k = 0; k < r; k++) {
@@ -216,7 +201,6 @@ function runNeighborJoiningSteps(taxa, model = 'p') {
     nextActive.push({
       id: newNodeName,
       label: newNodeName,
-      newick: `(${active[minI].label}:${Math.max(0, deltaI).toFixed(3)},${active[minJ].label}:${Math.max(0, deltaJ).toFixed(3)})`,
     });
 
     const m = nextActive.length;
@@ -243,7 +227,6 @@ function runNeighborJoiningSteps(taxa, model = 'p') {
   };
 }
 
-// Giải Fitch Parsimony cho cây nhị phân tùy ý (dạng nested array: ['A', ['B', [['C', 'E'], 'D']]])
 function solveFitchTree(treeNode, charMap) {
   if (typeof treeNode === 'string') {
     const ch = charMap[treeNode] || 'A';
@@ -292,79 +275,77 @@ function assignDownPass(node, parentChar = null) {
   };
 }
 
-// ============================================================================
-// 3. COMPONENT CHÍNH
-// ============================================================================
-
+// [MỤC NGOÀI TAB] Component chính & State
 export default function BioPhylogenyApp() {
   const [activeTab, setActiveTab] = useState('visualizer');
 
-  // --- STATE TAB 1: VISUALIZER ---
   const [presetId, setPresetId] = useState('report5');
   const [taxa, setTaxa] = useState(PRESETS[0].seqs);
-  const [algoMode, setAlgoMode] = useState('fitch'); // 'fitch' | 'nj'
+  const [algoMode, setAlgoMode] = useState('fitch');
   const [selectedSite, setSelectedSite] = useState(0);
-  const [fitchStep, setFitchStep] = useState(4); // 0: Lá, 1: Up-pass dưới, 2: Up-pass gốc, 3: Down-pass gốc, 4: Hoàn tất
-  const [fitchTopologyIdx, setFitchTopologyIdx] = useState(0); // 0: cây tối ưu, 1: cây đối chứng NJ
+  const [fitchStep, setFitchStep] = useState(0);
+  const [fitchTopologyIdx, setFitchTopologyIdx] = useState(0);
   const [njModel, setNjModel] = useState('p');
   const [njStepIdx, setNjStepIdx] = useState(0);
   const [inputWarning, setInputWarning] = useState('');
 
-  // --- STATE TAB 2: TATENO SIMULATION ---
-  const [modelTree, setModelTree] = useState('B'); // 'A' | 'B' | 'C'
-  const [rateType, setRateType] = useState('equal'); // 'equal' | 'gamma'
-  const [gammaA, setGammaA] = useState('0.5'); // '0.5' | '2.0'
-  const [ratioR, setRatioR] = useState(15); // 0.5 | 9 | 15
-  const [branchR, setBranchR] = useState(15); // 0.5 | 15
+  const [modelTree, setModelTree] = useState('B');
+  const [rateType, setRateType] = useState('equal');
+  const [gammaA, setGammaA] = useState('0.5');
+  const [ratioR, setRatioR] = useState(15);
+  const [branchR, setBranchR] = useState(15);
 
-  // --- STATE TAB 3: BENCHMARK ---
-  const [benchMetric, setBenchMetric] = useState('time'); // 'time' | 'ram' | 'nrf'
+  const [benchMetric, setBenchMetric] = useState('time');
   const [liveN, setLiveN] = useState(12);
   const [liveResult, setLiveResult] = useState(null);
 
-  // --- STATE TAB 4: DECISION GUIDE ---
   const [condLowDiv, setCondLowDiv] = useState(false);
   const [condLBA, setCondLBA] = useState(true);
   const [condHighR, setCondHighR] = useState(true);
   const [condGamma, setCondGamma] = useState(false);
-  const [condLargeN, setCondLargeN] = useState(true);
 
-  // Xử lý đổi preset
   const handleSelectPreset = (p) => {
     setPresetId(p.id);
     setTaxa(p.seqs.map((item) => ({ ...item })));
     setSelectedSite(0);
-    setFitchStep(4);
+    setFitchStep(0);
     setFitchTopologyIdx(0);
     setNjStepIdx(0);
     setInputWarning('');
   };
 
-  // Xử lý sửa chuỗi DNA
   const handleSeqEdit = (idx, rawVal) => {
     const upper = rawVal.toUpperCase();
     if (/[^ATCG]/.test(upper)) {
-      setInputWarning('Chỉ chấp nhận ký tự nucleotide A, T, C, G (tối đa 16 cột).');
+      setInputWarning('Chỉ nhận ký tự A, T, C, G (tối đa 16 cột).');
     } else {
       setInputWarning('');
     }
     const cleaned = upper.replace(/[^ATCG]/g, '').slice(0, 16);
     setTaxa((prev) => prev.map((t, i) => (i === idx ? { ...t, seq: cleaned } : t)));
     setSelectedSite(0);
+    setFitchStep(0);
+    setNjStepIdx(0);
   };
 
-  // Tính toán Fitch cho tất cả các cột
+  const handleSelectSite = (cIdx) => {
+    setSelectedSite(cIdx);
+    setFitchStep(0);
+  };
+
+  const handleToggleTopology = () => {
+    setFitchTopologyIdx((prev) => (prev === 0 ? 1 : 0));
+    setFitchStep(0);
+  };
+
   const seqLen = Math.max(1, ...taxa.map((t) => t.seq.length));
 
   const activeTreeStruct = useMemo(() => {
     if (taxa.length === 5) {
-      // Cây 0: Cây tối ưu của Fitch trong báo cáo: (A, (B, ((C, E), D))) -> điểm 12
-      // Cây 1: Cây chuẩn giống NJ: ((A, B), (E, (C, D))) -> điểm 13
       return fitchTopologyIdx === 0
         ? ['A', ['B', [['C', 'E'], 'D']]]
         : [['A', 'B'], ['E', ['C', 'D']]];
     }
-    // Trường hợp 4 loài
     const ids = taxa.map((t) => t.id);
     if (fitchTopologyIdx === 0) return [[ids[0], ids[1]], [ids[2], ids[3]]];
     if (fitchTopologyIdx === 1) return [[ids[0], ids[2]], [ids[1], ids[3]]];
@@ -388,12 +369,10 @@ export default function BioPhylogenyApp() {
   const totalFitchScore = fitchAllSites.reduce((sum, t) => sum + t.subtreeCost, 0);
   const currentFitchTree = fitchAllSites[selectedSite] || fitchAllSites[0];
 
-  // Tính toán Neighbor-Joining
   const njComputation = useMemo(() => runNeighborJoiningSteps(taxa, njModel), [taxa, njModel]);
   const safeNjStepIdx = Math.min(njStepIdx, Math.max(0, njComputation.steps.length - 1));
   const currentNjStep = njComputation.steps[safeNjStepIdx];
 
-  // Dữ liệu biểu đồ Tab 2
   const currentTatenoChart = useMemo(() => {
     if (rateType === 'equal') {
       return DATA_EQUAL_RATE[modelTree][ratioR];
@@ -403,7 +382,6 @@ export default function BioPhylogenyApp() {
     return aBlock[ratioR] || aBlock[15];
   }, [modelTree, rateType, gammaA, ratioR]);
 
-  // Chạy benchmark trực tiếp trên trình duyệt (Tab 3)
   const handleRunLiveRace = () => {
     const bases = ['A', 'C', 'G', 'T'];
     const L = 300;
@@ -412,12 +390,10 @@ export default function BioPhylogenyApp() {
       seq: Array.from({ length: L }, () => bases[Math.floor(Math.random() * 4)]).join(''),
     }));
 
-    // Đo thời gian NJ O(n^3)
     const t0 = performance.now();
     runNeighborJoiningSteps(simTaxa, 'k2p');
     const njMs = Math.max(0.05, performance.now() - t0);
 
-    // Đo thời gian Fitch scoring trên (2n-5) mẫu cây đại diện
     const t1 = performance.now();
     const numEvalTrees = liveN <= 7 ? [1, 1, 1, 3, 15, 105, 945][liveN - 1] : liveN * 12;
     for (let k = 0; k < numEvalTrees; k++) {
@@ -436,11 +412,10 @@ export default function BioPhylogenyApp() {
       njMs: njMs.toFixed(2),
       fitchMs: fitchMs.toFixed(2),
       speedup: (fitchMs / njMs).toFixed(1),
-      modeLabel: liveN <= 7 ? `Vét cạn ${(numEvalTrees)} cây` : `Heuristic NNI (${numEvalTrees} bước)`,
+      modeLabel: liveN <= 7 ? `Vét cạn (${numEvalTrees} cây)` : `Heuristic NNI (${numEvalTrees} bước)`,
     });
   };
 
-  // Gợi ý phương pháp ở Tab 4
   const recommendation = useMemo(() => {
     if (condLowDiv) {
       return {
@@ -476,18 +451,16 @@ export default function BioPhylogenyApp() {
       detail:
         'Khi tốc độ thay thế đồng đều và R ≈ 0.5, Fitch MP đạt 99.4% trên Tree A và phù hợp nếu mục tiêu là suy luận trạng thái tổ tiên tại từng vị trí nucleotide. Nếu số loài n lớn, chuyển sang NJ để đảm bảo hiệu năng.',
     };
-  }, [condLowDiv, condLBA, condHighR, condGamma, condLargeN]);
+  }, [condLowDiv, condLBA, condHighR, condGamma]);
 
-  // ============================================================================
-  // 4. STYLES DÙNG CHUNG (GỌN, SẠCH, TƯƠNG PHẢN CAO)
-  // ============================================================================
+  // [MỤC NGOÀI TAB] Styles
   const styles = {
     page: {
       minHeight: '100vh',
       backgroundColor: '#f1f5f9',
       color: '#0f172a',
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      padding: '24px 16px 48px',
+      padding: '20px 16px 44px',
     },
     container: {
       maxWidth: '1320px',
@@ -496,15 +469,15 @@ export default function BioPhylogenyApp() {
     header: {
       background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
       color: '#f8fafc',
-      borderRadius: '16px',
-      padding: '24px 28px',
-      marginBottom: '20px',
-      boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.15)',
+      borderRadius: '14px',
+      padding: '20px 24px',
+      marginBottom: '16px',
+      boxShadow: '0 8px 20px -5px rgba(15, 23, 42, 0.14)',
       display: 'flex',
       flexWrap: 'wrap',
       justifyContent: 'space-between',
       alignItems: 'center',
-      gap: '16px',
+      gap: '12px',
     },
     navBar: {
       display: 'flex',
@@ -513,11 +486,11 @@ export default function BioPhylogenyApp() {
       backgroundColor: '#e2e8f0',
       padding: '6px',
       borderRadius: '12px',
-      marginBottom: '24px',
+      marginBottom: '18px',
     },
     navBtn: (active) => ({
       flex: '1 1 200px',
-      padding: '10px 16px',
+      padding: '10px 14px',
       borderRadius: '9px',
       border: 'none',
       fontWeight: 600,
@@ -531,7 +504,7 @@ export default function BioPhylogenyApp() {
     card: {
       backgroundColor: '#ffffff',
       borderRadius: '14px',
-      padding: '22px',
+      padding: '18px 20px',
       border: '1px solid #e2e8f0',
       boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)',
     },
@@ -539,39 +512,36 @@ export default function BioPhylogenyApp() {
       backgroundColor: '#0f172a',
       color: '#f8fafc',
       borderRadius: '14px',
-      padding: '22px',
-      boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
+      padding: '22px 24px',
+      boxShadow: '0 10px 25px rgba(15, 23, 42, 0.16)',
     },
     pillBtn: (active, color = '#2563eb') => ({
-      padding: '7px 14px',
+      padding: '6px 13px',
       borderRadius: '999px',
       border: active ? `1.5px solid ${color}` : '1px solid #cbd5e1',
       backgroundColor: active ? color : '#ffffff',
       color: active ? '#ffffff' : '#334155',
-      fontSize: '13px',
+      fontSize: '12.5px',
       fontWeight: 600,
       cursor: 'pointer',
     }),
   };
 
-  // ============================================================================
-  // 5. RENDER SƠ ĐỒ CÂY FITCH (HỖ TRỢ 4 LOÀI & 5 LOÀI TRONG BÁO CÁO)
-  // ============================================================================
+  // [MỤC NGOÀI TAB] Hàm vẽ SVG cây Fitch cho Tab 1
   const renderFitchSVG = () => {
     const tree = currentFitchTree;
-    // Tính tọa độ layout tự động cho cây nhị phân bất kỳ
     let leafCounter = 0;
     const totalLeaves = taxa.length;
 
-    function layout(node, depth = 0) {
+    function layout(node) {
       if (node.isLeaf) {
-        const y = 55 + (leafCounter * 260) / Math.max(1, totalLeaves - 1);
+        const y = 64 + (leafCounter * 310) / Math.max(1, totalLeaves - 1);
         leafCounter++;
-        return { ...node, x: 520, y };
+        return { ...node, x: 760, y };
       }
-      const leftL = layout(node.children[0], depth + 1);
-      const rightL = layout(node.children[1], depth + 1);
-      const x = Math.min(leftL.x, rightL.x) - 115;
+      const leftL = layout(node.children[0]);
+      const rightL = layout(node.children[1]);
+      const x = Math.min(leftL.x, rightL.x) - 165;
       const y = (leftL.y + rightL.y) / 2;
       return { ...node, x, y, children: [leftL, rightL] };
     }
@@ -590,23 +560,28 @@ export default function BioPhylogenyApp() {
     collect(laidOut, true);
 
     return (
-      <svg viewBox="0 0 620 370" style={{ width: '100%', height: 'auto', backgroundColor: '#1e293b', borderRadius: '10px' }}>
-        {/* Vẽ nhánh vuông góc kiểu phylogram/cladogram */}
+      <svg
+        viewBox="0 0 920 440"
+        style={{ width: '100%', maxHeight: '520px', height: 'auto', backgroundColor: '#1e293b', borderRadius: '12px', display: 'block' }}
+      >
         {edges.map((e, idx) => {
           const showMutation = fitchStep >= 4 && e.to.mutatedFromParent;
           const strokeColor = showMutation ? '#f43f5e' : fitchStep >= 1 ? '#38bdf8' : '#475569';
+          const midX = (e.from.x + e.to.x) / 2;
+          const labelY = e.to.y < e.from.y ? e.to.y - 14 : e.to.y + 18;
+
           return (
             <g key={idx}>
               <path
                 d={`M ${e.from.x} ${e.from.y} L ${e.from.x} ${e.to.y} L ${e.to.x} ${e.to.y}`}
                 fill="none"
                 stroke={strokeColor}
-                strokeWidth={showMutation ? 4 : 3}
+                strokeWidth={showMutation ? 3.5 : 2.8}
               />
               {showMutation && (
-                <g transform={`translate(${(e.from.x + e.to.x) / 2}, ${e.to.y - 10})`}>
-                  <rect x="-34" y="-11" width="68" height="20" rx="4" fill="#be123c" />
-                  <text x="0" y="3" textAnchor="middle" fill="#fff" fontSize="11" fontWeight="bold">
+                <g transform={`translate(${midX}, ${labelY})`}>
+                  <rect x="-38" y="-11" width="76" height="22" rx="5" fill="#be123c" stroke="#fda4af" strokeWidth="1" />
+                  <text x="0" y="4" textAnchor="middle" fill="#ffffff" fontSize="11.5" fontWeight="bold">
                     {e.from.finalChar} → {e.to.finalChar}
                   </text>
                 </g>
@@ -615,16 +590,15 @@ export default function BioPhylogenyApp() {
           );
         })}
 
-        {/* Vẽ các nút */}
         {nodes.map((n, idx) => {
           if (n.isLeaf) {
             return (
               <g key={idx} transform={`translate(${n.x}, ${n.y})`}>
-                <rect x="-12" y="-18" width="96" height="36" rx="8" fill="#0f172a" stroke="#94a3b8" strokeWidth="2" />
-                <text x="14" y="5" textAnchor="middle" fill="#cbd5e1" fontSize="13" fontWeight="bold">
+                <rect x="0" y="-20" width="112" height="40" rx="9" fill="#0f172a" stroke="#94a3b8" strokeWidth="2" />
+                <text x="26" y="5" textAnchor="middle" fill="#cbd5e1" fontSize="13" fontWeight="bold">
                   {n.label}:
                 </text>
-                <text x="54" y="6" textAnchor="middle" fill="#38bdf8" fontSize="16" fontWeight="bold">
+                <text x="76" y="6" textAnchor="middle" fill="#38bdf8" fontSize="17" fontWeight="bold">
                   {n.finalChar}
                 </text>
               </g>
@@ -637,19 +611,19 @@ export default function BioPhylogenyApp() {
           return (
             <g key={idx} transform={`translate(${n.x}, ${n.y})`}>
               <rect
-                x="-52"
-                y="-24"
-                width="104"
-                height="48"
-                rx="9"
+                x="-62"
+                y="-26"
+                width="124"
+                height="52"
+                rx="10"
                 fill={visibleDown ? '#0369a1' : visibleUp ? '#334155' : '#0f172a'}
                 stroke={n.cost > 0 && visibleUp ? '#fbbf24' : '#38bdf8'}
                 strokeWidth="2.5"
               />
-              <text x="0" y="-6" textAnchor="middle" fill="#94a3b8" fontSize="11" fontWeight="bold">
+              <text x="0" y="-7" textAnchor="middle" fill="#cbd5e1" fontSize="11.5" fontWeight="bold">
                 {n.isRoot ? 'GỐC' : n.op} {visibleUp && n.cost > 0 ? '(+1)' : ''}
               </text>
-              <text x="0" y="13" textAnchor="middle" fill="#ffffff" fontSize="14" fontWeight="bold">
+              <text x="0" y="14" textAnchor="middle" fill="#ffffff" fontSize="14.5" fontWeight="bold">
                 {!visibleUp
                   ? '?'
                   : visibleDown
@@ -663,36 +637,29 @@ export default function BioPhylogenyApp() {
     );
   };
 
-  // ============================================================================
-  // 6. GIAO DIỆN CHÍNH
-  // ============================================================================
+  // [MỤC NGOÀI TAB] Khung ngoài: Header & Thanh chọn 4 Tab
   return (
     <div style={styles.page}>
       <div style={styles.container}>
-        {/* HEADER */}
         <div style={styles.header}>
           <div>
             <div style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '1.2px', color: '#38bdf8', fontWeight: 700 }}>
               VNU-HUS • Nhập môn Tin sinh học (2026–2027)
             </div>
-            <h1 style={{ margin: '6px 0 4px', fontSize: '24px', fontWeight: 800 }}>
+            <h1 style={{ margin: '4px 0 2px', fontSize: '22px', fontWeight: 800 }}>
               So sánh Fitch Parsimony & Neighbor-Joining trong Tái dựng Cây Phát sinh Chủng loại
             </h1>
-            <p style={{ margin: 0, fontSize: '14px', color: '#94a3b8' }}>
-              Trực quan hóa thuật toán, mô phỏng Tateno, Takezaki & Nei (1994) và đánh giá mở rộng theo số loài n
-            </p>
           </div>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <span style={{ backgroundColor: '#1e293b', border: '1px solid #334155', padding: '6px 12px', borderRadius: '8px', fontSize: '12px' }}>
-              Fitch MP: <strong>O(n·L)</strong> / cây
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ backgroundColor: '#1e293b', border: '1px solid #334155', padding: '5px 11px', borderRadius: '8px', fontSize: '12px' }}>
+              Fitch MP: <strong>O(n·L)</strong>
             </span>
-            <span style={{ backgroundColor: '#1e293b', border: '1px solid #334155', padding: '6px 12px', borderRadius: '8px', fontSize: '12px' }}>
-              Neighbor-Joining: <strong>O(n³)</strong>
+            <span style={{ backgroundColor: '#1e293b', border: '1px solid #334155', padding: '5px 11px', borderRadius: '8px', fontSize: '12px' }}>
+              NJ: <strong>O(n³)</strong>
             </span>
           </div>
         </div>
 
-        {/* THANH ĐIỀU HƯỚNG 4 TAB */}
         <div style={styles.navBar}>
           <button style={styles.navBtn(activeTab === 'visualizer')} onClick={() => setActiveTab('visualizer')}>
             1. Mô phỏng Fitch & Neighbor-Joining
@@ -708,327 +675,303 @@ export default function BioPhylogenyApp() {
           </button>
         </div>
 
-        {/* ================================================================== */}
-        {/* TAB 1: MÔ PHỎNG FITCH & NEIGHBOR-JOINING                           */}
-        {/* ================================================================== */}
+        {/* ==================== TAB 1 ==================== */}
         {activeTab === 'visualizer' && (
-          <div>
-            {/* Thanh chọn bộ dữ liệu mẫu */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '18px' }}>
-              {PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  style={styles.pillBtn(presetId === p.id, '#0f172a')}
-                  onClick={() => handleSelectPreset(p)}
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '22px' }}>
-              {/* CỘT TRÁI: DỮ LIỆU ĐẦU VÀO & CHỌN PHƯƠNG PHÁP */}
-              <div style={styles.card}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                  <h3 style={{ margin: 0, fontSize: '17px' }}>Dữ liệu đa sắp hàng (MSA)</h3>
-                  <span style={{ fontSize: '12px', color: '#64748b' }}>
-                    n = {taxa.length} loài • L = {seqLen} nt
-                  </span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={styles.card}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                  <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569' }}>MẪU NHANH:</span>
+                  {PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      style={styles.pillBtn(presetId === p.id, '#0f172a')}
+                      onClick={() => handleSelectPreset(p)}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
                 </div>
 
-                {inputWarning && (
-                  <div style={{ backgroundColor: '#fef2f2', color: '#b91c1c', padding: '8px 12px', borderRadius: '8px', fontSize: '13px', marginBottom: '12px', border: '1px solid #fecaca' }}>
-                    {inputWarning}
-                  </div>
-                )}
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <button
+                    style={styles.pillBtn(algoMode === 'fitch', '#2563eb')}
+                    onClick={() => { setAlgoMode('fitch'); setFitchStep(0); }}
+                  >
+                    Fitch Parsimony
+                  </button>
+                  <button
+                    style={styles.pillBtn(algoMode === 'nj', '#059669')}
+                    onClick={() => { setAlgoMode('nj'); setNjStepIdx(0); }}
+                  >
+                    Neighbor-Joining
+                  </button>
+                </div>
+              </div>
 
+              {inputWarning && (
+                <div style={{ backgroundColor: '#fef2f2', color: '#b91c1c', padding: '6px 12px', borderRadius: '8px', fontSize: '12.5px', marginBottom: '10px', border: '1px solid #fecaca' }}>
+                  {inputWarning}
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px', marginBottom: '12px' }}>
                 {taxa.map((item, idx) => (
-                  <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                    <span style={{ width: '34px', fontWeight: 700, color: '#2563eb', fontSize: '15px' }}>
-                      {item.id}:
+                  <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#f8fafc', padding: '6px 10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <span style={{ fontWeight: 700, color: '#2563eb', fontSize: '13.5px', minWidth: '22px' }}>
+                      {item.id}
                     </span>
                     <input
                       type="text"
                       value={item.seq}
                       onChange={(e) => handleSeqEdit(idx, e.target.value)}
                       style={{
-                        flex: 1,
-                        padding: '8px 12px',
+                        width: '100%',
+                        padding: '5px 8px',
                         fontFamily: 'monospace',
-                        fontSize: '15px',
+                        fontSize: '13.5px',
                         fontWeight: 700,
-                        letterSpacing: '2.5px',
-                        borderRadius: '8px',
+                        letterSpacing: '2px',
+                        borderRadius: '6px',
                         border: '1px solid #cbd5e1',
+                        backgroundColor: '#ffffff',
                       }}
                     />
                   </div>
                 ))}
+              </div>
 
-                {/* Chuyển đổi thuật toán */}
-                <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#475569', marginBottom: '8px' }}>
-                    CHỌN PHƯƠNG PHÁP PHÂN TÍCH:
+              {algoMode === 'fitch' ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#475569', marginRight: '4px' }}>CỘT:</span>
+                    {fitchAllSites.map((siteTree, cIdx) => (
+                      <button
+                        key={cIdx}
+                        onClick={() => handleSelectSite(cIdx)}
+                        style={{
+                          padding: '5px 9px',
+                          borderRadius: '8px',
+                          border: selectedSite === cIdx ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                          backgroundColor: selectedSite === cIdx ? '#eff6ff' : '#ffffff',
+                          cursor: 'pointer',
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        <div style={{ fontSize: '10.5px', color: '#64748b' }}>#{cIdx + 1}</div>
+                        <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '12px' }}>
+                          {taxa.map((t) => t.seq[cIdx] || '-').join('')}
+                        </div>
+                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: siteTree.subtreeCost > 0 ? '#dc2626' : '#16a34a' }}>
+                          +{siteTree.subtreeCost}
+                        </div>
+                      </button>
+                    ))}
                   </div>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      style={styles.pillBtn(algoMode === 'fitch', '#2563eb')}
-                      onClick={() => setAlgoMode('fitch')}
-                    >
-                      Fitch Parsimony (Up/Down-pass)
-                    </button>
-                    <button
-                      style={styles.pillBtn(algoMode === 'nj', '#059669')}
-                      onClick={() => setAlgoMode('nj')}
-                    >
-                      Neighbor-Joining (Ma trận D & Q)
-                    </button>
+
+                  <div style={{ backgroundColor: '#0f172a', color: '#fff', padding: '8px 14px', borderRadius: '10px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ color: '#94a3b8' }}>Tổng điểm:</span>
+                    <strong style={{ fontSize: '18px', color: '#38bdf8' }}>{totalFitchScore}</strong>
+                    <span style={{ fontSize: '11.5px', color: '#cbd5e1' }}>
+                      {taxa.length === 5
+                        ? fitchTopologyIdx === 0
+                          ? '(A, (B, ((C,E), D)))'
+                          : '((A,B), (E, (C,D)))'
+                        : `Cây #${fitchTopologyIdx + 1}`}
+                    </span>
                   </div>
                 </div>
-
-                {/* Bảng chọn cột (cho Fitch) hoặc chọn mô hình khoảng cách (cho NJ) */}
-                {algoMode === 'fitch' ? (
-                  <div style={{ marginTop: '18px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#475569', marginBottom: '8px' }}>
-                      CHỌN CỘT VỊ TRÍ NUCLEOTIDE (SITE):
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {fitchAllSites.map((siteTree, cIdx) => (
-                        <button
-                          key={cIdx}
-                          onClick={() => setSelectedSite(cIdx)}
-                          style={{
-                            padding: '6px 10px',
-                            borderRadius: '8px',
-                            border: selectedSite === cIdx ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                            backgroundColor: selectedSite === cIdx ? '#eff6ff' : '#f8fafc',
-                            cursor: 'pointer',
-                            minWidth: '54px',
-                          }}
-                        >
-                          <div style={{ fontSize: '11px', color: '#64748b' }}>Cột {cIdx + 1}</div>
-                          <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '13px' }}>
-                            {taxa.map((t) => t.seq[cIdx] || '-').join('')}
-                          </div>
-                          <div style={{ fontSize: '11px', fontWeight: 700, color: siteTree.subtreeCost > 0 ? '#dc2626' : '#16a34a' }}>
-                            +{siteTree.subtreeCost}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-
-                    <div style={{ marginTop: '16px', padding: '14px', backgroundColor: '#0f172a', color: '#fff', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>Tổng điểm tiết kiệm (Fitch Score)</div>
-                        <div style={{ fontSize: '12px', color: '#38bdf8' }}>
-                          {taxa.length === 5
-                            ? fitchTopologyIdx === 0
-                              ? 'Cây tối ưu: (A, (B, ((C,E), D)))'
-                              : 'Cây đối chứng: ((A,B), (E, (C,D)))'
-                            : `Cấu trúc đang xét #${fitchTopologyIdx + 1}`}
-                        </div>
-                      </div>
-                      <div style={{ fontSize: '26px', fontWeight: 800, color: '#38bdf8' }}>
-                        {totalFitchScore}
-                      </div>
-                    </div>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>KHOẢNG CÁCH:</span>
+                    {[
+                      { id: 'p', label: 'p-distance' },
+                      { id: 'jc69', label: 'JC69' },
+                      { id: 'k2p', label: 'K2P' },
+                    ].map((m) => (
+                      <button
+                        key={m.id}
+                        style={styles.pillBtn(njModel === m.id, '#059669')}
+                        onClick={() => { setNjModel(m.id); setNjStepIdx(0); }}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
                   </div>
-                ) : (
-                  <div style={{ marginTop: '18px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#475569', marginBottom: '8px' }}>
-                      THƯỚC ĐO KHOẢNG CÁCH TIẾN HÓA:
-                    </div>
+                  <div style={{ fontSize: '12.5px', color: '#065f46', fontWeight: 600 }}>
+                    {taxa.length === 5 ? 'NJ khớp Biopython (RF = 0.0), tránh LBA ở cặp (C, E).' : 'Gom cụm theo Q(i, j) nhỏ nhất.'}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div style={styles.darkCard}>
+              {algoMode === 'fitch' ? (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+                    <h3 style={{ margin: 0, fontSize: '17px', color: '#38bdf8' }}>
+                      Fitch Parsimony — Cột #{selectedSite + 1} ({taxa.map((t) => t.seq[selectedSite] || '-').join('')})
+                    </h3>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      {[
-                        { id: 'p', label: 'p-distance (Tỷ lệ khác biệt)' },
-                        { id: 'jc69', label: 'Jukes-Cantor (JC69)' },
-                        { id: 'k2p', label: 'Kimura 2-parameter (K2P)' },
-                      ].map((m) => (
-                        <button
-                          key={m.id}
-                          style={styles.pillBtn(njModel === m.id, '#059669')}
-                          onClick={() => { setNjModel(m.id); setNjStepIdx(0); }}
-                        >
-                          {m.label}
-                        </button>
-                      ))}
-                    </div>
-                    <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px', fontSize: '13px', color: '#065f46' }}>
-                      {taxa.length === 5
-                        ? 'Trên ví dụ 5 loài: NJ gom (A,B) → U5, (C,D) → U6, rồi (E, U5) → U7. Khớp 100% Biopython (RF = 0.0) và tránh được nhiễu LBA ở cặp (C,E) của Fitch (RF = 2.0).'
-                        : 'NJ gom cụm tuần tự cặp (i, j) có giá trị Q(i, j) nhỏ nhất mà không cần giả thiết đồng hồ phân tử.'}
+                      <button
+                        onClick={handleToggleTopology}
+                        style={{ padding: '7px 12px', borderRadius: '7px', border: '1px solid #475569', backgroundColor: '#1e293b', color: '#fbbf24', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Đổi cây ({fitchTopologyIdx === 0 ? 'Tối ưu' : 'Đối chứng'})
+                      </button>
+                      <button
+                        onClick={() => setFitchStep(0)}
+                        style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#334155', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Đặt lại (Bước 0)
+                      </button>
+                      <button
+                        onClick={() => setFitchStep((s) => Math.min(4, s + 1))}
+                        disabled={fitchStep >= 4}
+                        style={{ padding: '7px 14px', borderRadius: '7px', border: 'none', backgroundColor: fitchStep >= 4 ? '#475569' : '#2563eb', color: '#fff', fontSize: '12.5px', fontWeight: 700, cursor: fitchStep >= 4 ? 'not-allowed' : 'pointer' }}
+                      >
+                        Bước tiếp ({fitchStep}/4) →
+                      </button>
                     </div>
                   </div>
-                )}
-              </div>
 
-              {/* CỘT PHẢI: KHUNG TRỰC QUAN HÓA */}
-              <div style={styles.darkCard}>
-                {algoMode === 'fitch' ? (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
-                      <h3 style={{ margin: 0, fontSize: '17px', color: '#38bdf8' }}>
-                        Fitch Parsimony — Cột #{selectedSite + 1}
-                      </h3>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        <button
-                          onClick={() => setFitchTopologyIdx((prev) => (prev === 0 ? 1 : 0))}
-                          style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #475569', backgroundColor: '#1e293b', color: '#fbbf24', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
-                        >
-                          Đổi cấu trúc cây ({fitchTopologyIdx === 0 ? 'Đang xem cây tối ưu' : 'Đang xem cây đối chứng'})
-                        </button>
-                        <button
-                          onClick={() => setFitchStep(0)}
-                          style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', backgroundColor: '#334155', color: '#fff', fontSize: '12px', cursor: 'pointer' }}
-                        >
-                          Đặt lại
-                        </button>
-                        <button
-                          onClick={() => setFitchStep((s) => Math.min(4, s + 1))}
-                          disabled={fitchStep >= 4}
-                          style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', backgroundColor: fitchStep >= 4 ? '#475569' : '#2563eb', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: fitchStep >= 4 ? 'not-allowed' : 'pointer' }}
-                        >
-                          Bước tiếp ({fitchStep}/4) →
-                        </button>
+                  <div style={{ backgroundColor: '#1e293b', padding: '11px 15px', borderRadius: '8px', borderLeft: '4px solid #38bdf8', fontSize: '13.5px', marginBottom: '14px', color: '#e2e8f0' }}>
+                    {[
+                      'Bước 0: Khởi tạo tập trạng thái đơn phần tử {c(v)} tại các nút lá.',
+                      'Bước 1 (Up-pass nút trong): Tính S(l) ∩ S(r); nếu rỗng thì lấy S(l) ∪ S(r) và cộng +1 điểm tiết kiệm.',
+                      'Bước 2 (Up-pass nút gốc): Hoàn tất tính tập trạng thái ứng viên tại gốc cây.',
+                      'Bước 3 (Down-pass gốc): Chọn ký tự tổ tiên c(root) ∈ S(root).',
+                      'Bước 4 (Down-pass hoàn tất): Kế thừa ký tự tổ tiên xuống các nhánh; nhãn đỏ thể hiện đột biến trên nhánh.',
+                    ][fitchStep]}
+                  </div>
+
+                  {renderFitchSVG()}
+                </>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+                    <h3 style={{ margin: 0, fontSize: '17px', color: '#34d399' }}>
+                      Neighbor-Joining — Vòng lặp {safeNjStepIdx + 1} / {njComputation.steps.length}
+                    </h3>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button
+                        onClick={() => setNjStepIdx(0)}
+                        style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#334155', color: '#fff', fontSize: '12px', cursor: 'pointer' }}
+                      >
+                        Đặt lại
+                      </button>
+                      <button
+                        onClick={() => setNjStepIdx((s) => Math.max(0, s - 1))}
+                        disabled={safeNjStepIdx === 0}
+                        style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#334155', color: '#fff', fontSize: '12px', cursor: 'pointer' }}
+                      >
+                        ← Trước
+                      </button>
+                      <button
+                        onClick={() => setNjStepIdx((s) => Math.min(njComputation.steps.length - 1, s + 1))}
+                        disabled={safeNjStepIdx >= njComputation.steps.length - 1}
+                        style={{ padding: '7px 14px', borderRadius: '7px', border: 'none', backgroundColor: '#059669', color: '#fff', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Gom cụm tiếp →
+                      </button>
+                    </div>
+                  </div>
+
+                  {currentNjStep && (
+                    <div>
+                      <div style={{ backgroundColor: '#1e293b', padding: '12px 15px', borderRadius: '8px', borderLeft: '4px solid #34d399', fontSize: '13.5px', marginBottom: '14px' }}>
+                        Gộp cặp <strong>({currentNjStep.pair[0]}, {currentNjStep.pair[1]}) → {currentNjStep.newNode}</strong> với{' '}
+                        <span style={{ color: '#fbbf24', fontWeight: 700 }}>Q_min = {currentNjStep.qMin.toFixed(4)}</span>.
+                        Độ dài nhánh: δ({currentNjStep.pair[0]}, {currentNjStep.newNode}) = <strong>{currentNjStep.deltaI.toFixed(4)}</strong>,{' '}
+                        δ({currentNjStep.pair[1]}, {currentNjStep.newNode}) = <strong>{currentNjStep.deltaJ.toFixed(4)}</strong>.
                       </div>
-                    </div>
 
-                    <div style={{ backgroundColor: '#1e293b', padding: '12px 14px', borderRadius: '8px', borderLeft: '4px solid #38bdf8', fontSize: '13px', marginBottom: '14px', color: '#e2e8f0' }}>
-                      {[
-                        'Bước 0: Khởi tạo tập trạng thái đơn phần tử {c(v)} tại các nút lá.',
-                        'Bước 1 (Up-pass nút trong): Tính S(l) ∩ S(r); nếu rỗng thì lấy S(l) ∪ S(r) và cộng +1 điểm tiết kiệm.',
-                        'Bước 2 (Up-pass nút gốc): Hoàn tất tính tập trạng thái ứng viên tại gốc cây.',
-                        'Bước 3 (Down-pass gốc): Chọn ký tự tổ tiên c(root) ∈ S(root).',
-                        'Bước 4 (Down-pass hoàn tất): Kế thừa ký tự tổ tiên xuống các nhánh; tô đỏ các nhánh xảy ra đột biến.',
-                      ][fitchStep]}
-                    </div>
-
-                    {renderFitchSVG()}
-                  </>
-                ) : (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                      <h3 style={{ margin: 0, fontSize: '17px', color: '#34d399' }}>
-                        Neighbor-Joining — Vòng lặp {safeNjStepIdx + 1} / {njComputation.steps.length}
-                      </h3>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                          onClick={() => setNjStepIdx((s) => Math.max(0, s - 1))}
-                          disabled={safeNjStepIdx === 0}
-                          style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', backgroundColor: '#334155', color: '#fff', cursor: 'pointer' }}
-                        >
-                          ← Trước
-                        </button>
-                        <button
-                          onClick={() => setNjStepIdx((s) => Math.min(njComputation.steps.length - 1, s + 1))}
-                          disabled={safeNjStepIdx >= njComputation.steps.length - 1}
-                          style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', backgroundColor: '#059669', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
-                        >
-                          Gom cụm tiếp →
-                        </button>
-                      </div>
-                    </div>
-
-                    {currentNjStep && (
-                      <div>
-                        <div style={{ backgroundColor: '#1e293b', padding: '12px 14px', borderRadius: '8px', borderLeft: '4px solid #34d399', fontSize: '13px', marginBottom: '14px' }}>
-                          Gộp cặp <strong>({currentNjStep.pair[0]}, {currentNjStep.pair[1]}) → {currentNjStep.newNode}</strong> với{' '}
-                          <span style={{ color: '#fbbf24', fontWeight: 700 }}>Q_min = {currentNjStep.qMin.toFixed(4)}</span>.
-                          Độ dài nhánh: δ({currentNjStep.pair[0]}, {currentNjStep.newNode}) = <strong>{currentNjStep.deltaI.toFixed(4)}</strong>,{' '}
-                          δ({currentNjStep.pair[1]}, {currentNjStep.newNode}) = <strong>{currentNjStep.deltaJ.toFixed(4)}</strong>.
-                        </div>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                          {/* Ma trận khoảng cách D */}
-                          <div style={{ backgroundColor: '#1e293b', padding: '12px', borderRadius: '8px', overflowX: 'auto' }}>
-                            <div style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '8px' }}>
-                              Ma trận khoảng cách D ({njModel.toUpperCase()})
-                            </div>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', fontFamily: 'monospace' }}>
-                              <thead>
-                                <tr>
-                                  <th style={{ padding: '4px', textAlign: 'left', color: '#64748b' }}></th>
-                                  {currentNjStep.activeLabels.map((lbl) => (
-                                    <th key={lbl} style={{ padding: '4px', color: '#38bdf8' }}>{lbl}</th>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+                        <div style={{ backgroundColor: '#1e293b', padding: '14px', borderRadius: '10px', overflowX: 'auto' }}>
+                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#94a3b8', marginBottom: '8px' }}>
+                            Ma trận khoảng cách D ({njModel.toUpperCase()})
+                          </div>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', fontFamily: 'monospace' }}>
+                            <thead>
+                              <tr>
+                                <th style={{ padding: '6px', textAlign: 'left', color: '#64748b' }}></th>
+                                {currentNjStep.activeLabels.map((lbl) => (
+                                  <th key={lbl} style={{ padding: '6px', color: '#38bdf8' }}>{lbl}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {currentNjStep.D.map((row, rIdx) => (
+                                <tr key={rIdx}>
+                                  <td style={{ padding: '6px', fontWeight: 700, color: '#38bdf8' }}>{currentNjStep.activeLabels[rIdx]}</td>
+                                  {row.map((val, cIdx) => (
+                                    <td key={cIdx} style={{ padding: '6px', textAlign: 'center', color: rIdx === cIdx ? '#475569' : '#e2e8f0' }}>
+                                      {val.toFixed(3)}
+                                    </td>
                                   ))}
                                 </tr>
-                              </thead>
-                              <tbody>
-                                {currentNjStep.D.map((row, rIdx) => (
-                                  <tr key={rIdx}>
-                                    <td style={{ padding: '4px', fontWeight: 700, color: '#38bdf8' }}>{currentNjStep.activeLabels[rIdx]}</td>
-                                    {row.map((val, cIdx) => (
-                                      <td key={cIdx} style={{ padding: '4px', textAlign: 'center', color: rIdx === cIdx ? '#475569' : '#e2e8f0' }}>
-                                        {val.toFixed(3)}
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div style={{ backgroundColor: '#1e293b', padding: '14px', borderRadius: '10px', overflowX: 'auto' }}>
+                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#94a3b8', marginBottom: '8px' }}>
+                            Ma trận tiêu chuẩn Q(i, j)
+                          </div>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', fontFamily: 'monospace' }}>
+                            <thead>
+                              <tr>
+                                <th style={{ padding: '6px', textAlign: 'left', color: '#64748b' }}></th>
+                                {currentNjStep.activeLabels.map((lbl) => (
+                                  <th key={lbl} style={{ padding: '6px', color: '#34d399' }}>{lbl}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {currentNjStep.Q.map((row, rIdx) => (
+                                <tr key={rIdx}>
+                                  <td style={{ padding: '6px', fontWeight: 700, color: '#34d399' }}>{currentNjStep.activeLabels[rIdx]}</td>
+                                  {row.map((val, cIdx) => {
+                                    const isMin = rIdx !== cIdx && Math.abs(val - currentNjStep.qMin) < 1e-6;
+                                    return (
+                                      <td
+                                        key={cIdx}
+                                        style={{
+                                          padding: '6px',
+                                          textAlign: 'center',
+                                          backgroundColor: isMin ? '#065f46' : 'transparent',
+                                          color: isMin ? '#fbbf24' : rIdx === cIdx ? '#475569' : '#e2e8f0',
+                                          fontWeight: isMin ? 800 : 400,
+                                          borderRadius: '4px',
+                                        }}
+                                      >
+                                        {rIdx === cIdx ? '—' : val.toFixed(3)}
                                       </td>
-                                    ))}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-
-                          {/* Ma trận tiêu chuẩn Q */}
-                          <div style={{ backgroundColor: '#1e293b', padding: '12px', borderRadius: '8px', overflowX: 'auto' }}>
-                            <div style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '8px' }}>
-                              Ma trận tiêu chuẩn Q(i, j)
-                            </div>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', fontFamily: 'monospace' }}>
-                              <thead>
-                                <tr>
-                                  <th style={{ padding: '4px', textAlign: 'left', color: '#64748b' }}></th>
-                                  {currentNjStep.activeLabels.map((lbl) => (
-                                    <th key={lbl} style={{ padding: '4px', color: '#34d399' }}>{lbl}</th>
-                                  ))}
+                                    );
+                                  })}
                                 </tr>
-                              </thead>
-                              <tbody>
-                                {currentNjStep.Q.map((row, rIdx) => (
-                                  <tr key={rIdx}>
-                                    <td style={{ padding: '4px', fontWeight: 700, color: '#34d399' }}>{currentNjStep.activeLabels[rIdx]}</td>
-                                    {row.map((val, cIdx) => {
-                                      const isMin = rIdx !== cIdx && Math.abs(val - currentNjStep.qMin) < 1e-6;
-                                      return (
-                                        <td
-                                          key={cIdx}
-                                          style={{
-                                            padding: '4px',
-                                            textAlign: 'center',
-                                            backgroundColor: isMin ? '#065f46' : 'transparent',
-                                            color: isMin ? '#fbbf24' : rIdx === cIdx ? '#475569' : '#e2e8f0',
-                                            fontWeight: isMin ? 800 : 400,
-                                            borderRadius: '4px',
-                                          }}
-                                        >
-                                          {rIdx === cIdx ? '—' : val.toFixed(3)}
-                                        </td>
-                                      );
-                                    })}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-
-                        <div style={{ marginTop: '14px', padding: '10px 14px', backgroundColor: '#1e293b', borderRadius: '8px', fontSize: '12px', color: '#cbd5e1' }}>
-                          Cặp cuối cùng còn lại sau các vòng gom cụm: <strong>{njComputation.finalPair.join(' — ')}</strong> (khoảng cách còn lại: {njComputation.finalDist.toFixed(4)}).
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       </div>
-                    )}
-                  </>
-                )}
-              </div>
+
+                      <div style={{ marginTop: '14px', padding: '10px 14px', backgroundColor: '#1e293b', borderRadius: '8px', fontSize: '12.5px', color: '#cbd5e1' }}>
+                        Cặp cuối cùng còn lại: <strong>{njComputation.finalPair.join(' — ')}</strong> (khoảng cách: {njComputation.finalDist.toFixed(4)}).
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
         )}
 
-        {/* ================================================================== */}
-        {/* TAB 2: PHÒNG THÍ NGHIỆM TATENO ET AL. (1994) & HIỆU ỨNG FELSENSTEIN */}
-        {/* ================================================================== */}
+        {/* ==================== TAB 2 ==================== */}
         {activeTab === 'tateno' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '22px' }}>
-            {/* Biểu đồ 1: Tỷ lệ tái dựng đúng cấu trúc P(%) */}
             <div style={styles.card}>
               <h3 style={{ margin: '0 0 6px', fontSize: '18px' }}>
                 Tỷ lệ tái dựng đúng cấu trúc P(%) — L = 1.000 nt, 1.000 lần lặp
@@ -1037,7 +980,6 @@ export default function BioPhylogenyApp() {
                 Thay đổi cây mô hình, tỷ lệ R và phân bố tốc độ để quan sát hiện tượng Long-Branch Attraction (LBA).
               </p>
 
-              {/* Bộ chọn tham số */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px', backgroundColor: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                 <div>
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '6px' }}>
@@ -1117,7 +1059,6 @@ export default function BioPhylogenyApp() {
                 </div>
               </div>
 
-              {/* Biểu đồ cột SVG */}
               <svg viewBox="0 0 540 270" style={{ width: '100%', height: 'auto' }}>
                 {[0, 25, 50, 75, 100].map((tick) => {
                   const y = 220 - (tick * 180) / 100;
@@ -1165,7 +1106,6 @@ export default function BioPhylogenyApp() {
               </div>
             </div>
 
-            {/* Biểu đồ 2: Ước lượng độ dài nhánh trên Tree A (Bảng 2.3) */}
             <div style={styles.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                 <h3 style={{ margin: 0, fontSize: '18px' }}>
@@ -1196,7 +1136,6 @@ export default function BioPhylogenyApp() {
                   );
                 })}
 
-                {/* Đường chuẩn b2 = 25.0 */}
                 {(() => {
                   const trueY = 220 - (25.0 * 180) / 80;
                   return (
@@ -1232,7 +1171,6 @@ export default function BioPhylogenyApp() {
                 })}
               </svg>
 
-              {/* Bảng chi tiết b1, b2, b5 */}
               <div style={{ marginTop: '12px', overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'center' }}>
                   <thead>
@@ -1272,12 +1210,9 @@ export default function BioPhylogenyApp() {
           </div>
         )}
 
-        {/* ================================================================== */}
-        {/* TAB 3: HIỆU NĂNG & MỞ RỘNG THEO SỐ LOÀI n (MỤC 2.3)                */}
-        {/* ================================================================== */}
+        {/* ==================== TAB 3 ==================== */}
         {activeTab === 'benchmark' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '22px' }}>
-            {/* Biểu đồ thực nghiệm từ báo cáo */}
             <div style={styles.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
                 <h3 style={{ margin: 0, fontSize: '18px' }}>
@@ -1299,7 +1234,6 @@ export default function BioPhylogenyApp() {
                 So sánh trực tiếp Fitch Exact (dừng tại n = 7 do (2n−5)!! = 945 cây), Fitch Heuristic (NNI) và Neighbor-Joining.
               </p>
 
-              {/* Vẽ biểu đồ đường SVG */}
               {(() => {
                 const maxVal =
                   benchMetric === 'time' ? 0.50 :
@@ -1375,7 +1309,6 @@ export default function BioPhylogenyApp() {
               </div>
             </div>
 
-            {/* Sandbox chạy đua thực tế trên trình duyệt */}
             <div style={styles.darkCard}>
               <h3 style={{ margin: '0 0 8px', fontSize: '18px', color: '#38bdf8' }}>
                 Chạy đua trực tiếp trên trình duyệt (Live Benchmark)
@@ -1451,9 +1384,7 @@ export default function BioPhylogenyApp() {
           </div>
         )}
 
-        {/* ================================================================== */}
-        {/* TAB 4: BẢNG TRA CỨU & KẾT LUẬN BÁO CÁO                            */}
-        {/* ================================================================== */}
+        {/* ==================== TAB 4 ==================== */}
         {activeTab === 'guide' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '22px' }}>
             <div style={styles.card}>
@@ -1469,7 +1400,6 @@ export default function BioPhylogenyApp() {
                 { state: condLBA, setter: setCondLBA, label: 'Tồn tại nhánh dài bất đối xứng (nguy cơ Long-Branch Attraction — Tree B)' },
                 { state: condHighR, setter: setCondHighR, label: 'Tỷ lệ transition / transversion cao (R = 9 hoặc R = 15)' },
                 { state: condGamma, setter: setCondGamma, label: 'Tốc độ thay thế biến thiên mạnh giữa các vị trí (Gamma a nhỏ, a = 0.5)' },
-                { state: condLargeN, setter: setCondLargeN, label: 'Số lượng loài n lớn (n > 7, không thể vét cạn (2n−5)!! cây)' },
               ].map((item, idx) => (
                 <label
                   key={idx}
