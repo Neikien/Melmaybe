@@ -527,26 +527,44 @@ export default function BioPhylogenyApp() {
     }),
   };
 
-  // [MỤC NGOÀI TAB] Hàm vẽ SVG cây Fitch cho Tab 1
+    // [MỤC NGOÀI TAB] Hàm vẽ SVG cây Fitch cho Tab 1
   const renderFitchSVG = () => {
     const tree = currentFitchTree;
     let leafCounter = 0;
     const totalLeaves = taxa.length;
+    const svgHeight = Math.max(460, totalLeaves * 105);
+    const leafAreaHeight = svgHeight - 110;
+    const leafX = 965;
+    const stepX = 215;
 
-    function layout(node) {
-      if (node.isLeaf) {
-        const y = 64 + (leafCounter * 310) / Math.max(1, totalLeaves - 1);
-        leafCounter++;
-        return { ...node, x: 760, y };
-      }
-      const leftL = layout(node.children[0]);
-      const rightL = layout(node.children[1]);
-      const x = Math.min(leftL.x, rightL.x) - 165;
-      const y = (leftL.y + rightL.y) / 2;
-      return { ...node, x, y, children: [leftL, rightL] };
+    function computeDepth(node) {
+      if (node.isLeaf) return 0;
+      return 1 + Math.max(...node.children.map(computeDepth));
     }
 
-    const laidOut = layout(tree);
+    const maxDepth = computeDepth(tree);
+
+    function layout(node, currentDepthFromRoot = 0) {
+      if (node.isLeaf) {
+        const y = 55 + (leafCounter * leafAreaHeight) / Math.max(1, totalLeaves - 1);
+        leafCounter++;
+        return { ...node, x: leafX, y, depthFromRoot: currentDepthFromRoot };
+      }
+      const leftL = layout(node.children[0], currentDepthFromRoot + 1);
+      const rightL = layout(node.children[1], currentDepthFromRoot + 1);
+      const childDepth = computeDepth(node);
+      const x = leafX - childDepth * stepX;
+      const y = (leftL.y + rightL.y) / 2;
+      return {
+        ...node,
+        x,
+        y,
+        depthFromRoot: currentDepthFromRoot,
+        children: [leftL, rightL],
+      };
+    }
+
+    const laidOut = layout(tree, 0);
 
     const edges = [];
     const nodes = [];
@@ -561,27 +579,52 @@ export default function BioPhylogenyApp() {
 
     return (
       <svg
-        viewBox="0 0 920 440"
-        style={{ width: '100%', maxHeight: '520px', height: 'auto', backgroundColor: '#1e293b', borderRadius: '12px', display: 'block' }}
+        viewBox={`0 0 1140 ${svgHeight}`}
+        style={{
+          width: '100%',
+          minHeight: '460px',
+          maxHeight: '680px',
+          height: 'auto',
+          backgroundColor: '#1e293b',
+          borderRadius: '12px',
+          display: 'block',
+        }}
       >
         {edges.map((e, idx) => {
           const showMutation = fitchStep >= 4 && e.to.mutatedFromParent;
           const strokeColor = showMutation ? '#f43f5e' : fitchStep >= 1 ? '#38bdf8' : '#475569';
-          const midX = (e.from.x + e.to.x) / 2;
-          const labelY = e.to.y < e.from.y ? e.to.y - 14 : e.to.y + 18;
+          const elbowX = e.from.x;
+          const horizMidX = elbowX + (e.to.x - elbowX) * 0.52;
+          const labelY = e.to.y < e.from.y ? e.to.y - 20 : e.to.y + 24;
 
           return (
             <g key={idx}>
               <path
-                d={`M ${e.from.x} ${e.from.y} L ${e.from.x} ${e.to.y} L ${e.to.x} ${e.to.y}`}
+                d={`M ${e.from.x} ${e.from.y} L ${elbowX} ${e.to.y} L ${e.to.x} ${e.to.y}`}
                 fill="none"
                 stroke={strokeColor}
                 strokeWidth={showMutation ? 3.5 : 2.8}
               />
               {showMutation && (
-                <g transform={`translate(${midX}, ${labelY})`}>
-                  <rect x="-38" y="-11" width="76" height="22" rx="5" fill="#be123c" stroke="#fda4af" strokeWidth="1" />
-                  <text x="0" y="4" textAnchor="middle" fill="#ffffff" fontSize="11.5" fontWeight="bold">
+                <g transform={`translate(${horizMidX}, ${labelY})`}>
+                  <rect
+                    x="-42"
+                    y="-12"
+                    width="84"
+                    height="24"
+                    rx="6"
+                    fill="#be123c"
+                    stroke="#fda4af"
+                    strokeWidth="1.2"
+                  />
+                  <text
+                    x="0"
+                    y="4.5"
+                    textAnchor="middle"
+                    fill="#ffffff"
+                    fontSize="12"
+                    fontWeight="bold"
+                  >
                     {e.from.finalChar} → {e.to.finalChar}
                   </text>
                 </g>
@@ -594,11 +637,20 @@ export default function BioPhylogenyApp() {
           if (n.isLeaf) {
             return (
               <g key={idx} transform={`translate(${n.x}, ${n.y})`}>
-                <rect x="0" y="-20" width="112" height="40" rx="9" fill="#0f172a" stroke="#94a3b8" strokeWidth="2" />
-                <text x="26" y="5" textAnchor="middle" fill="#cbd5e1" fontSize="13" fontWeight="bold">
+                <rect
+                  x="0"
+                  y="-22"
+                  width="126"
+                  height="44"
+                  rx="10"
+                  fill="#0f172a"
+                  stroke="#94a3b8"
+                  strokeWidth="2"
+                />
+                <text x="30" y="5" textAnchor="middle" fill="#cbd5e1" fontSize="14" fontWeight="bold">
                   {n.label}:
                 </text>
-                <text x="76" y="6" textAnchor="middle" fill="#38bdf8" fontSize="17" fontWeight="bold">
+                <text x="86" y="6" textAnchor="middle" fill="#38bdf8" fontSize="18" fontWeight="bold">
                   {n.finalChar}
                 </text>
               </g>
@@ -611,19 +663,19 @@ export default function BioPhylogenyApp() {
           return (
             <g key={idx} transform={`translate(${n.x}, ${n.y})`}>
               <rect
-                x="-62"
-                y="-26"
-                width="124"
-                height="52"
-                rx="10"
+                x="-70"
+                y="-28"
+                width="140"
+                height="56"
+                rx="11"
                 fill={visibleDown ? '#0369a1' : visibleUp ? '#334155' : '#0f172a'}
                 stroke={n.cost > 0 && visibleUp ? '#fbbf24' : '#38bdf8'}
                 strokeWidth="2.5"
               />
-              <text x="0" y="-7" textAnchor="middle" fill="#cbd5e1" fontSize="11.5" fontWeight="bold">
+              <text x="0" y="-7" textAnchor="middle" fill="#cbd5e1" fontSize="12" fontWeight="bold">
                 {n.isRoot ? 'GỐC' : n.op} {visibleUp && n.cost > 0 ? '(+1)' : ''}
               </text>
-              <text x="0" y="14" textAnchor="middle" fill="#ffffff" fontSize="14.5" fontWeight="bold">
+              <text x="0" y="15" textAnchor="middle" fill="#ffffff" fontSize="15" fontWeight="bold">
                 {!visibleUp
                   ? '?'
                   : visibleDown
