@@ -3,7 +3,7 @@
 import { useState, useCallback } from 'react';
 
 export default function DiceGuessGamePage() {
-  const INITIAL_BALANCE = 2000;
+  const INITIAL_BALANCE = 50000;
 
   const rollOneDie = useCallback(() => {
     if (typeof window !== 'undefined' && window.crypto) {
